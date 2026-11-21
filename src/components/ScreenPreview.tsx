@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { DockedFile, Destination, ConflictResolution } from '../types'
-import { formatBytes, totalSize, joinTargetPath, resolveRenamedPath } from '../services/fileTree'
+import { formatBytes, totalSize, joinTargetPath, resolveRenamedPath, getTransferSplitNotice } from '../services/fileTree'
 import type { MessageKey } from '../i18n/messages'
 import { useI18n } from '../i18n/I18nProvider'
 import type { MessageDescriptor } from '../i18n/message'
@@ -53,6 +53,7 @@ export function ScreenPreview({
   const conflicting = files.filter((f) => !f.excluded && conflictChoices.has(f.id))
   const included = files.filter((f) => !f.excluded && !isIgnoredByConflict(f))
   const sendableSize = totalSize(included)
+  const splitNotice = getTransferSplitNotice(included, locale)
 
   return (
     <div>
@@ -121,6 +122,12 @@ export function ScreenPreview({
             )
           })}
         </>
+      )}
+
+      {splitNotice && (
+        <div className="banner banner-info" style={{ marginTop: 12 }}>
+          {formatMessage(splitNotice)}
+        </div>
       )}
 
       <div className="section-label">

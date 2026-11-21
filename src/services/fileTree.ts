@@ -323,6 +323,34 @@ export function getTransferLimitError(
   return null
 }
 
+/** Retourne un message informatif (non bloquant) si le transfert sera fractionné en plusieurs commits. */
+export function getTransferSplitNotice(
+  files: DockedFile[],
+  locale: Locale = 'fr'
+): MessageDescriptor | null {
+  const limits = checkTransferLimits(files)
+
+  if (limits.exceedsCommitSize) {
+    return {
+      key: 'errors.transferExceedsPushSize',
+      values: { limit: formatBytes(MAX_RECOMMENDED_COMMIT_SIZE_BYTES, locale) },
+    }
+  }
+
+  if (limits.exceedsFileCount) {
+    return {
+      key: 'errors.transferExceedsFileCount',
+      values: { limit: formatNumberFor(locale, MAX_RECOMMENDED_FILE_COUNT_PER_COMMIT) },
+    }
+  }
+
+  return null
+}
+
+function formatNumberFor(locale: Locale, value: number): string {
+  return new Intl.NumberFormat(locale).format(value)
+}
+
 export function formatBytes(bytes: number, locale: Locale = 'fr'): string {
   if (bytes === 0) {
     return `${new Intl.NumberFormat(locale).format(0)} ${messages[locale]['format.byte']}`

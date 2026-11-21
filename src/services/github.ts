@@ -6,6 +6,16 @@ import { joinTargetPath, splitFilesIntoBatches, MAX_RECOMMENDED_COMMIT_SIZE_BYTE
 import { messageFromError } from '../i18n/message'
 import type { MessageDescriptor } from '../i18n/message'
 import { detectTokenType } from './tokenType'
+import type {
+  GitHubRepo,
+  GitHubBranch,
+  GitHubRef,
+  GitHubTree,
+  GitHubPullRequest,
+  GitHubCommit,
+  GitHubCreatedTree,
+  GitHubUser,
+} from './githubTypes'
 
 const API = 'https://api.github.com'
 
@@ -105,6 +115,13 @@ function deriveErrorMessage(
       }
     }
 
+    // Fallback : détection spécifique de l'erreur "Resource not accessible by personal access token"
+    // qui survient avec les Fine-grained PAT sur certains dépôts publics, quand GitHub
+    // ne fournit pas de headers x-accepted-github-permissions.
+    if (safeBodyMessage && /resource not accessible by personal access token/i.test(safeBodyMessage)) {
+      return { key: 'errors.resourceNotAccessible', detail: safeBodyMessage }
+    }
+
     if (status === 403) return { key: 'errors.permissions', detail: safeBodyMessage }
     return { key: 'errors.notFound', detail: safeBodyMessage }
   }
@@ -171,7 +188,7 @@ async function verifyAndPatchRef(
   expectedSha: string,
   newSha: string
 ): Promise<void> {
-  const currentRef = await gh<{ object: { sha: string } }>(
+  const currentRef = await gh<GitHubRef>(
     token,
     `/repos/${repo.fullName}/git/ref/heads/${encodeBranchPath(branch.name)}`
   )
@@ -331,18 +348,24 @@ export class GitHubClient implements GitProvider {
     return `${repo.fullName}#${fileId}`
   }
 
+  /** Purge le cache des SHA de blobs. À appeler après un envoi réussi ou un changement de dépôt
+   *  pour éviter une croissance mémoire non bornée sur de longues sessions. */
+  clearBlobCache(): void {
+    this.blobCache.clear()
+  }
+
   async validateToken(): Promise<{ login: string }> {
-    const user = await gh<{ login: string }>(this.token, '/user')
+    const user = await gh<GitHubUser>(this.token, '/user')
     return { login: user.login }
   }
 
   async listRepos(): Promise<RepoRef[]> {
     // Récupère toutes les pages, pas seulement les 100 dépôts les plus récents.
-    const all: any[] = []
+    const all: GitHubRepo[] = []
     let page = 1
     // Garde-fou raisonnable (5000 dépôts) pour éviter une boucle infinie en cas de réponse inattendue.
     while (page <= 50) {
-      const batch = await gh<any[]>(this.token, `/user/repos?per_page=100&sort=updated&page=${page}`)
+      const batch = await gh<GitHubRepo[]>(this.token, `/user/repos?per_page=100&sort=updated&page=${page}`)
       all.push(...batch)
       if (batch.length < 100) break
       page += 1
@@ -359,10 +382,10 @@ export class GitHubClient implements GitProvider {
   }
 
   async listBranches(repo: RepoRef): Promise<string[]> {
-    const all: any[] = []
+    const all: GitHubBranch[] = []
     let page = 1
     while (true) {
-      const batch = await gh<any[]>(this.token, `/repos/${repo.fullName}/branches?per_page=100&page=${page}`)
+      const batch = await gh<GitHubBranch[]>(this.token, `/repos/${repo.fullName}/branches?per_page=100&page=${page}`)
       all.push(...batch)
       if (batch.length < 100) break
       page += 1
@@ -375,18 +398,18 @@ export class GitHubClient implements GitProvider {
     // 404 can also mean GitHub is hiding a private resource the token cannot read.
     if (branch.isNew) return new Set()
 
-    const ref = await gh<{ object: { sha: string } }>(
+    const ref = await gh<GitHubRef>(
       this.token,
       `/repos/${repo.fullName}/git/ref/heads/${encodeBranchPath(branch.name)}`
     )
-    const tree = await gh<{ tree: Array<{ path: string; type: string }> }>(
+    const tree = await gh<GitHubTree>(
       this.token,
       `/repos/${repo.fullName}/git/trees/${ref.object.sha}?recursive=1`
     )
     return new Set(tree.tree.filter((e) => e.type === 'blob').map((e) => e.path))
   }
   async createPullRequest(repo: RepoRef, branch: BranchRef, title: string): Promise<PullRequestResult> {
-    const pr = await gh<{ html_url: string; number: number }>(this.token, `/repos/${repo.fullName}/pulls`, {
+    const pr = await gh<GitHubPullRequest>(this.token, `/repos/${repo.fullName}/pulls`, {
       method: 'POST',
       body: JSON.stringify({
         title,
@@ -488,24 +511,24 @@ export class GitHubClient implements GitProvider {
 
     if (parentCommitSha) {
       // On a déjà le SHA du parent commit, récupérer son arbre
-      const parentCommit = await gh<{ tree: { sha: string } }>(
+      const parentCommit = await gh<GitHubCommit>(
         this.token,
         `/repos/${plan.repo.fullName}/git/commits/${parentCommitSha}`
       )
-      parentTreeSha = parentCommit.tree.sha
+      parentTreeSha = parentCommit.tree!.sha
     } else {
       // Premier batch : récupérer le SHA du commit de base depuis la branche
       const baseBranchName = plan.branch.isNew ? plan.repo.defaultBranch : plan.branch.name
-      const baseRef = await gh<{ object: { sha: string } }>(
+      const baseRef = await gh<GitHubRef>(
         this.token,
         `/repos/${plan.repo.fullName}/git/ref/heads/${encodeBranchPath(baseBranchName)}`
       )
       const baseCommitSha = baseRef.object.sha
-      const baseCommit = await gh<{ tree: { sha: string } }>(
+      const baseCommit = await gh<GitHubCommit>(
         this.token,
         `/repos/${plan.repo.fullName}/git/commits/${baseCommitSha}`
       )
-      parentTreeSha = baseCommit.tree.sha
+      parentTreeSha = baseCommit.tree!.sha
       // Mettre à jour parentCommitSha pour l'utiliser dans le commit
       parentCommitSha = baseCommitSha
     }
@@ -517,7 +540,7 @@ export class GitHubClient implements GitProvider {
       sha: this.blobCache.get(this.cacheKey(plan.repo, i.id)),
     }))
 
-    const tree = await gh<{ sha: string }>(this.token, `/repos/${plan.repo.fullName}/git/trees`, {
+    const tree = await gh<GitHubCreatedTree>(this.token, `/repos/${plan.repo.fullName}/git/trees`, {
       method: 'POST',
       body: JSON.stringify({ base_tree: parentTreeSha, tree: treeEntries }),
     })
@@ -527,7 +550,7 @@ export class GitHubClient implements GitProvider {
     // Création du commit
     steps[2].status = 'uploading'
     emitSteps()
-    const commit = await gh<{ sha: string }>(this.token, `/repos/${plan.repo.fullName}/git/commits`, {
+    const commit = await gh<GitHubCommit>(this.token, `/repos/${plan.repo.fullName}/git/commits`, {
       method: 'POST',
       body: JSON.stringify({
         message: batchIndex > 0
@@ -595,6 +618,9 @@ export class GitHubClient implements GitProvider {
       steps[3].status = 'done'
       emitSteps()
 
+      // Envoi réussi : purger le cache des blobs pour éviter une croissance mémoire non bornée.
+      this.clearBlobCache()
+
       return {
         commitSha: result.commitSha,
         commitUrl: `https://github.com/${plan.repo.fullName}/commit/${result.commitSha}`,
@@ -615,7 +641,7 @@ export class GitHubClient implements GitProvider {
     // puis on squash tout en un seul commit sur la branche cible.
     // Pour une nouvelle branche, on peut créer directement les commits chaînés.
     const baseBranchName = plan.branch.isNew ? plan.repo.defaultBranch : plan.branch.name
-    const baseRef = await gh<{ object: { sha: string } }>(
+    const baseRef = await gh<GitHubRef>(
       this.token,
       `/repos/${plan.repo.fullName}/git/ref/heads/${encodeBranchPath(baseBranchName)}`
     )
@@ -643,72 +669,80 @@ export class GitHubClient implements GitProvider {
     let latestCommitSha = ''
     let latestTreeSha = ''
 
-    for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
-      // Notifier la progression du batch
-      if (callbacks.onBatchProgress) {
-        callbacks.onBatchProgress(batchIndex + 1, totalBatches)
+    try {
+      for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+        // Notifier la progression du batch
+        if (callbacks.onBatchProgress) {
+          callbacks.onBatchProgress(batchIndex + 1, totalBatches)
+        }
+
+        const batchResult = await this._commitSingleBatch(
+          plan,
+          batches[batchIndex],
+          currentParentSha,
+          callbacks,
+          batchIndex,
+          totalBatches
+        )
+
+        latestCommitSha = batchResult.commitSha
+        latestTreeSha = batchResult.treeSha
+        currentParentSha = batchResult.commitSha
+        totalFilesSent += batchResult.filesSent
+        totalFilesFailed += batchResult.filesFailed
       }
 
-      const batchResult = await this._commitSingleBatch(
-        plan,
-        batches[batchIndex],
-        currentParentSha,
-        callbacks,
-        batchIndex,
-        totalBatches
-      )
+      // Mettre à jour la référence de branche
+      const steps = START_STEPS.map((s) => ({ ...s }))
+      const emitSteps = () => callbacks.onSteps(steps.map((s) => ({ ...s })))
+      steps[3].status = 'uploading'
+      emitSteps()
 
-      latestCommitSha = batchResult.commitSha
-      latestTreeSha = batchResult.treeSha
-      currentParentSha = batchResult.commitSha
-      totalFilesSent += batchResult.filesSent
-      totalFilesFailed += batchResult.filesFailed
-    }
-
-    // Mettre à jour la référence de branche
-    const steps = START_STEPS.map((s) => ({ ...s }))
-    const emitSteps = () => callbacks.onSteps(steps.map((s) => ({ ...s })))
-    steps[3].status = 'uploading'
-    emitSteps()
-
-    if (plan.branch.isNew) {
-      // Pour une nouvelle branche : pointer directement vers le dernier commit
-      await gh(this.token, `/repos/${plan.repo.fullName}/git/refs`, {
-        method: 'POST',
-        body: JSON.stringify({ ref: `refs/heads/${plan.branch.name}`, sha: latestCommitSha }),
-      })
-    } else {
-      // Pour une branche existante : squash tous les commits en un seul
-      // Créer un commit final avec l'arbre complet et comme parent le commit original
-      const squashCommit = await gh<{ sha: string }>(this.token, `/repos/${plan.repo.fullName}/git/commits`, {
-        method: 'POST',
-        body: JSON.stringify({
-          message: plan.commitMessage,
-          tree: latestTreeSha,
-          parents: [baseSha],
-        }),
-      })
-
-      // Vérifier que la branche cible n'a pas évolué avant d'écraser sa référence.
-      // L'API GitHub ne propose pas de mise a jour conditionnelle (If-Match) sur
-      // les references Git : il existe une petite fenetre de concurrence entre
-      // cette verification et le PATCH. En cas de divergence, la branche est
-      // preservee et une erreur 409 est levee.
-      await verifyAndPatchRef(this.token, plan.repo, plan.branch, baseSha, squashCommit.sha)
-
-      latestCommitSha = squashCommit.sha
-
-      // Nettoyer : supprimer la branche temporaire
-      try {
-        await gh(this.token, `/repos/${plan.repo.fullName}/git/refs/heads/${encodeBranchPath(tempBranchName!)}`, {
-          method: 'DELETE',
+      if (plan.branch.isNew) {
+        // Pour une nouvelle branche : pointer directement vers le dernier commit
+        await gh(this.token, `/repos/${plan.repo.fullName}/git/refs`, {
+          method: 'POST',
+          body: JSON.stringify({ ref: `refs/heads/${plan.branch.name}`, sha: latestCommitSha }),
         })
-      } catch {
-        // Ignorer l'échec de suppression (la branche temp peut déjà être nettoyée)
+      } else {
+        // Pour une branche existante : squash tous les commits en un seul
+        // Créer un commit final avec l'arbre complet et comme parent le commit original
+        const squashCommit = await gh<GitHubCommit>(this.token, `/repos/${plan.repo.fullName}/git/commits`, {
+          method: 'POST',
+          body: JSON.stringify({
+            message: plan.commitMessage,
+            tree: latestTreeSha,
+            parents: [baseSha],
+          }),
+        })
+
+        // Vérifier que la branche cible n'a pas évolué avant d'écraser sa référence.
+        // L'API GitHub ne propose pas de mise a jour conditionnelle (If-Match) sur
+        // les references Git : il existe une petite fenetre de concurrence entre
+        // cette verification et le PATCH. En cas de divergence, la branche est
+        // preservee et une erreur 409 est levee.
+        await verifyAndPatchRef(this.token, plan.repo, plan.branch, baseSha, squashCommit.sha)
+
+        latestCommitSha = squashCommit.sha
+      }
+      steps[3].status = 'done'
+      emitSteps()
+    } finally {
+      // Garantir la suppression de la branche temporaire, qu'il y ait succès ou échec
+      // (409, erreur réseau, etc.) — évite de laisser des branches temp sur le dépôt.
+      if (tempBranchName) {
+        try {
+          await gh(this.token, `/repos/${plan.repo.fullName}/git/refs/heads/${encodeBranchPath(tempBranchName)}`, {
+            method: 'DELETE',
+          })
+        } catch {
+          // Ignorer l'échec de suppression (la branche temp peut déjà être nettoyée)
+        }
       }
     }
-    steps[3].status = 'done'
-    emitSteps()
+
+    // Envoi réussi : purger le cache des blobs pour éviter une croissance mémoire non bornée.
+    this.clearBlobCache()
 
     return {
       commitSha: latestCommitSha,

@@ -723,9 +723,12 @@ describe('GitHubClient existing-branch transfer', () => {
     // Aucun PATCH ne devrait etre tente apres detection du conflit
     const patchCalls = fetchMock.mock.calls.filter(([url]) => new URL(url as string).pathname.endsWith('/refs/heads/main') && (url[1] as RequestInit)?.method === 'PATCH')
     expect(patchCalls).toHaveLength(0)
-    // La suppression de la branche temporaire ne devrait pas etre atteinte non plus
-    const deleteCalls = fetchMock.mock.calls.filter(([url]) => new URL(url as string).pathname.endsWith('/refs/heads/main') && (url[1] as RequestInit)?.method === 'DELETE')
-    expect(deleteCalls).toHaveLength(0)
+    // La suppression de la branche temporaire doit etre garantie meme en cas de conflit (try/finally)
+    const deleteCalls = fetchMock.mock.calls.filter(([url, init]) =>
+      /\/git\/refs\/heads\/treeporter-temp-/.test(new URL(url as string).pathname) &&
+      (init as RequestInit)?.method === 'DELETE'
+    )
+    expect(deleteCalls).toHaveLength(1)
   })
 
   it('creates a new branch without any branch-update conflict check', async () => {

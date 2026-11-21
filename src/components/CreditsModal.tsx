@@ -65,13 +65,13 @@ export function CreditsModal({ open, onClose }: Props) {
           <p>
             <strong>{t('credits.technology')}</strong>
             <span>
-              React, TypeScript, Vite, VitePWA, GitHub API, JSZip
+              React, TypeScript, Vite, VitePWA, GitHub API, fflate
             </span>
           </p>
 
           <p>
             <strong>{t('credits.version')}</strong>
-            <span>2.1.0</span>
+            <span>2.1.1</span>
           </p>
         </div>
       </div>

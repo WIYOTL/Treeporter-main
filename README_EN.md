@@ -230,6 +230,93 @@ The demo intentionally simulates the failure of about one in six files on the fi
 > using an iPhone keyboard). No code-level fix was implemented to avoid risking breakage of current functionality
 > with standard tokens; instead, Treeporter now displays a specific error message for this scenario rather than a generic one.
 
+## What's New in V2.1.1
+
+### i18n fixes
+- **TreeView**: exclusion reasons (`.git` folder, `node_modules`, `.env` files, etc.) are now displayed translated instead of the raw technical key (e.g. `file.exclude.env`).
+- **TreeView**: the per-folder item count ("item(s)") and the remove button accessibility label are now translated.
+- **ActionSheet**: the "Cancel" button in the "+ Add" menu is now translated.
+
+### Google Analytics (CSP) fix
+- The SHA-256 hash of the inline gtag script was invalid and blocked Google Analytics under the content security policy (console errors). The script is now externalized, removing the need for a hash. GA initializes without errors.
+
+### Fix: ZIP archive add inaccessible
+- **Bug**: the ActionSheet ("+ Add") was rendered inside the content container (`position: relative; z-index: 1`), creating a stacking context. The global footer painted above the bottom part of the ActionSheet, hiding the `.zip` archive add option on mobile.
+- **Fix**: the ActionSheet is now rendered via a React portal to `document.body`, displaying above all elements. Adding files, folders and ZIP archives works again.
+
+### Fix: "+ + Add" button label
+- The "Add" button in the transfer area displayed "+ + Add" (double prefix). Now correctly "+ Add".
+
+### Fix: sticky footer overlap
+- The sticky footer (Continue button) used hardcoded negative margins, misaligned on some screens and overlapping content. Now aligned via CSS variables consistent across all screen sizes, and content is never obscured.
+
+### Transfer reliability
+- **Temporary branch**: when uploading in batches (multiple commits) to an existing branch, the temporary `treeporter-temp-*` branch is now guaranteed to be deleted, even on a 409 conflict or network error (avoids leftover branches on the repository).
+- **Memory**: the blob SHA cache is purged after a successful upload to avoid unbounded memory growth over long sessions.
+- **Retry in batching mode**: when a partial failure occurs in a batched transfer, the "Retry" button now resends all files (instead of only failed ones), ensuring commit chain consistency. The blob cache avoids re-uploading.
+- **Demo batching**: the demo mode now simulates splitting (>1000 files or >1 GB) with per-batch progress display.
+
+### Split notice
+- When a transfer exceeds the recommended commit size (1 GB) or the recommended file count (1000), an informative banner appears in the preview (the transfer is automatically split into multiple commits).
+
+### Fine-grained PAT limitations
+- An informational note about fine-grained PAT limitations (writing to certain public repositories) is now displayed on the connection screen.
+
+### Accessibility and UX
+- User zoom is re-enabled (removed `maximum-scale=1`).
+- Transfer limit errors are displayed in an inline banner instead of a native `window.alert`.
+- File size formatting respects the interface language in error messages.
+- Credits: "JSZip" corrected to "fflate" (actual dependency).
+- Footer aria-label translated via i18n (`t('footer.label')`).
+
+### Premium dark neon design
+- **Redesigned palette**: ultra-dark background (#08090E), layered surfaces, neon amber (#f0b84a) and teal (#3ee8b0) accents with subtle glow effects.
+- **Premium typography**: Space Grotesk (headings), Inter (body, weights 300-700), JetBrains Mono (code, paths).
+- **Immersive background**: dual radial gradient (amber top, teal bottom) + animated glow orb (glow breathe).
+- **Neon effects**: glow on primary buttons (amber), neon focus ring on inputs, status dots with luminous pulse, progress bar with amber→teal neon gradient.
+- **Glassmorphism**: footer with backdrop blur, modals with blurred backdrop and entrance animation (modal-rise).
+- **Micro-animations**: shimmer sweep on primary buttons, neon pulse on active dots, hover glow on cards and selections.
+- **Premium components**: cards with box-shadow, buttons with hover translateY + glow, modals with gradient and shadow, ActionSheet with glass effect.
+- **PWA**: theme_color and background_color updated to #08090E.
+- **ConfirmModal**: native `window.confirm` dialogs (disconnect, clear dock) are replaced by a premium glassmorphism modal with icon, danger styling and animation.
+- **Fine-grained PAT error**: the « Resource not accessible by personal access token » error is now specifically detected with a detailed help message.
+
+### Premium footer
+- **Brand**: "Treeporter" in amber→teal gradient with `v2.1.1` version badge.
+- **Metadata**: developed by Wiyotl · copyright, with separator dots.
+- **Social links**: GitHub, Instagram, DEV Community with inline SVG icons and glowing pills on hover.
+- **Central divider**: teal diamond with pulse animation.
+- **Luminous halo**: diffuse gradient at the top of the footer that intensifies on hover.
+- **Language switcher**: isolated in its own section with a divider.
+- Footer compacted to free up screen space on mobile.
+
+### Responsive system
+- **Progressive breakpoints**: 360px (very small phones), 420px (small phones), 600px (tablets), 900px (desktop), 1100px (large desktop).
+- **CSS variables**: `--content-pad-x` / `--content-pad-bottom` for perfect alignment of content and sticky footer at all sizes.
+- **Touch targets**: buttons and links enlarged (36-46px) on touch devices.
+- **Landscape mobile mode**: compacted topbar and footer, hidden halo.
+- **Safe-area**: support for side notches (`--safe-left`/`--safe-right`) on notched devices.
+
+### Transfer area screen
+- **Drag & drop**: drop files, folders or `.zip` archives directly onto the area (automatic ZIP vs files detection).
+- **Premium dropzone**: floating icon, title, description and "+ Add" button when empty.
+- **Toolbar**: summary (item count + total size) with Add / Clear all buttons.
+- **Animated spinner** during ZIP archive extraction.
+- **Visual feedback** on drag hover (teal border + glow).
+
+### Destination screen
+- **Repository search**: field with magnifier icon (turns amber on focus), clear button (×), result counter (`X repositories`), scrollable list.
+- **Repository cards**: icon, name, default branch chip, read-only badge, circular teal selection badge with glow.
+- **Branch search**: appears automatically if more than 6 branches.
+- **New branch**: dashed card with `+` icon.
+- **Target path validation** in real time (teal ✓ if valid, red border if invalid).
+- **Commit message**: Reset button + character counter.
+- **Destination summary** (repo › branch › path) in the sticky footer.
+- **Animated spinners** for repository and branch loading.
+
+### Known issue
+- A ZIP upload with a Fine-grained PAT may encounter the GitHub error « Resource not accessible by personal access token ». The cause has not been identified and the problem is not confirmed as resolved. Not all Fine-grained PATs are affected. This error is now specifically detected and displays a detailed help message suggesting to check permissions, selected repositories, and organization approval, as well as using a Classic PAT as a replacement.
+
 ## What's New in V2.1.0
 
 ### Full internationalization
@@ -336,7 +423,7 @@ The project is preconfigured for GitHub Pages via GitHub Actions: a simple `git 
 cd treeporter
 git init
 git add .
-git commit -m "Treeporter V2.1.0"
+git commit -m "Treeporter V2.1.1"
 git branch -M main
 git remote add origin https://github.com/<your-account>/<repo-name>.git
 git push -u origin main

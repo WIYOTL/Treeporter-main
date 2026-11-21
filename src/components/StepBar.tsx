@@ -2,13 +2,11 @@ interface Props {
   current: number // 0-3
 }
 
-const LABELS = ['Dock', 'Destination', 'Aperçu', 'Envoi']
-
 export function StepBar({ current }: Props) {
   return (
     <div>
       <div className="steps">
-        {LABELS.map((_, i) => (
+        {[0, 1, 2, 3].map((i) => (
           <div
             key={i}
             className={`step-dot ${i < current ? 'is-done' : i === current ? 'is-active' : ''}`}

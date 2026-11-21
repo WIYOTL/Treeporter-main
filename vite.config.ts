@@ -22,8 +22,8 @@ export default defineConfig({
         description: PWA_MANIFEST_DESCRIPTION,
         lang: PWA_MANIFEST_LOCALE,
 
-        theme_color: '#12131A',
-        background_color: '#12131A',
+        theme_color: '#08090E',
+        background_color: '#08090E',
 
         display: 'standalone',
         orientation: 'portrait',

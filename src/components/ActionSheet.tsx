@@ -1,3 +1,7 @@
+import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { useI18n } from '../i18n/I18nProvider'
+
 interface Option {
   label: string
   sub?: string
@@ -11,54 +15,103 @@ interface Props {
 }
 
 export function ActionSheet({ title, options, onClose }: Props) {
-  return (
+  const { t } = useI18n()
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  if (typeof document === 'undefined') {
+    return (
+      <div
+        className="action-sheet-backdrop"
+        role="presentation"
+        onClick={onClose}
+      >
+        <div
+          className="action-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="action-sheet-handle" aria-hidden="true" />
+          <div className="section-label action-sheet-title">{title}</div>
+          <div className="action-sheet-options">
+            {options.map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                className="select-row action-sheet-option"
+                onClick={() => {
+                  opt.onSelect()
+                  onClose()
+                }}
+              >
+                <div className="select-row-title">{opt.label}</div>
+                {opt.sub && <div className="select-row-sub">{opt.sub}</div>}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost action-sheet-cancel"
+            onClick={onClose}
+          >
+            {t('common.cancel')}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return createPortal(
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.5)',
-        display: 'flex',
-        alignItems: 'flex-end',
-        zIndex: 50,
-      }}
+      className="action-sheet-backdrop"
+      role="presentation"
       onClick={onClose}
     >
       <div
-        style={{
-          width: '100%',
-          maxWidth: 560,
-          margin: '0 auto',
-          background: 'var(--surface)',
-          borderTopLeftRadius: 22,
-          borderTopRightRadius: 22,
-          border: '1px solid var(--border)',
-          borderBottom: 'none',
-          padding: '10px 16px calc(var(--safe-bottom) + 16px)',
-        }}
+        className="action-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ width: 36, height: 4, background: 'var(--border)', borderRadius: 4, margin: '6px auto 14px' }} />
-        <div className="section-label" style={{ margin: '0 4px 10px' }}>
-          {title}
+        <div className="action-sheet-handle" aria-hidden="true" />
+
+        <div className="section-label action-sheet-title">{title}</div>
+
+        <div className="action-sheet-options">
+          {options.map((opt) => (
+            <button
+              key={opt.label}
+              type="button"
+              className="select-row action-sheet-option"
+              onClick={() => {
+                opt.onSelect()
+                onClose()
+              }}
+            >
+              <div className="select-row-title">{opt.label}</div>
+              {opt.sub && <div className="select-row-sub">{opt.sub}</div>}
+            </button>
+          ))}
         </div>
-        {options.map((opt) => (
-          <button
-            key={opt.label}
-            className="select-row"
-            style={{ width: '100%', display: 'block' }}
-            onClick={() => {
-              opt.onSelect()
-              onClose()
-            }}
-          >
-            <div className="select-row-title">{opt.label}</div>
-            {opt.sub && <div className="select-row-sub">{opt.sub}</div>}
-          </button>
-        ))}
-        <button className="btn btn-ghost" onClick={onClose} style={{ marginTop: 4 }}>
-          Annuler
+
+        <button
+          type="button"
+          className="btn btn-ghost action-sheet-cancel"
+          onClick={onClose}
+        >
+          {t('common.cancel')}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

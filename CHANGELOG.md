@@ -1,10 +1,54 @@
 # Changelog
 
-Ce fichier retrace l'évolution de Treeporter, de sa première version (V1) à la version actuelle (V2.1.0).
+Ce fichier retrace l'évolution de Treeporter, de sa première version (V1) à la version actuelle (V2.1.1).
 
 Les versions sont présentées dans l'ordre chronologique inverse (la plus récente en premier).
 
 Les informations proviennent des fichiers README.md (français) et README_EN.md (anglais) à la racine du projet. Aucun historique git (tags, commits) n'est disponible localement pour confirmer indépendamment ces notes de version.
+
+---
+
+## V2.1.1
+
+### Fixed
+- **TreeView (i18n)** : les raisons d'exclusion affichaient la clé technique brute (ex. `file.exclude.env`) au lieu du texte traduit. Désormais localisées via `t()`.
+- **TreeView (i18n)** : le compteur d'éléments par dossier (« élément(s) ») et l'aria-label du bouton supprimer (« Supprimer ») étaient codés en dur ; désormais traduits via `plural()` et `t()`.
+- **ActionSheet** : le bouton « Annuler » était codé en dur ; désormais traduits via `t('common.cancel')`.
+- **ActionSheet (portail / ZIP inaccessible)** : l'ActionSheet (`position: fixed`) était rendu à l'intérieur de `.app-content` (`position: relative; z-index: 1`), créant un contexte d'empilement. Le footer global se peignait au-dessus de la partie basse de l'ActionSheet, masquant l'option d'ajout d'archive ZIP. L'ActionSheet est désormais rendu via un portail React (`createPortal` vers `document.body`), avec un rendu inline en repli pour le rendu serveur.
+- **Sticky footer (chevauchement)** : le `.sticky-footer` utilisait des marges négatives `-20px` codées en dur, désalignées dès le breakpoint 600px et chevauchant le contenu. Désormais aligné via les variables CSS `--content-pad-x`/`--content-pad-bottom` (cohérent à tous les breakpoints) + `scroll-padding-bottom` pour que le contenu ne soit jamais masqué.
+- **Bouton « Ajouter » (double préfixe)** : le bouton affichait « + + Ajouter » car le préfixe `+ ` était ajouté en dur devant un libellé qui le contenait déjà. Désormais « + Ajouter » correct.
+- **CreditsModal** : la technologie listée « JSZip » était incorrecte ; remplacée par « fflate » (dépendance réelle).
+- **Google Analytics (CSP)** : le hash SHA-256 inline du script gtag était invalide, bloquant GA sous CSP avec erreurs console. Le script est désormais externalisé dans `public/gtag-init.js`, supprimant le besoin de hash inline.
+- **Branche temporaire (batching)** : la suppression de la branche temporaire `treeporter-temp-*` n'était garantie qu'en cas de succès du PATCH. En cas de conflit 409 ou d'erreur réseau, la branche fuyait sur le dépôt. Désormais encadrée dans un `try/finally` (suppression garantie).
+- **base64.test.ts** : suppression d'un bloc `describe('getMaxFileSize')` dupliqué.
+- **Retry en mode batching (HIGH)** : en cas d'échec partiel d'un transfert fractionné, le bouton « Réessayer » ne renvoyait que les fichiers en erreur, créant un commit avec le mauvais parent (écrasement potentiel du batch précédent). Désormais, en mode batching, le retry renvoie tous les fichiers (le blobCache évite le ré-upload).
+- **DemoClient batching (MEDIUM)** : le client de démonstration ne simulait pas le fractionnement (>1000 fichiers ou >1 Go). Désormais, il découpe en batches et affiche la progression par batch comme le client GitHub réel.
+- **window.confirm natif** : les confirmations de déconnexion et de vidage du dock utilisaient `window.confirm()`, cassant l'expérience premium. Remplacées par un `ConfirmModal` glassmorphism avec icône, danger styling et animation.
+- **Erreur Fine-grained PAT** : l'erreur « Resource not accessible by personal access token » dispose désormais d'une détection spécifique avec un message d'aide détaillé (permissions, dépôts sélectionnés, approbation organisation, suggestion Classic PAT).
+
+### Changed
+- **Système responsive** : refonte complète en breakpoints progressifs (360 / 420 / 600 / 900 / 1100px) avec variables CSS `--content-pad-x`/`--content-pad-bottom`, cibles tactiles agrandies (`hover: none` + `pointer: coarse`), mode paysage mobile compact, et safe-area renforcée (encoches latérales `--safe-left`/`--safe-right`).
+- **Footer premium** : refonte du pied de page global — marque « Treeporter » en dégradé amber→teal avec badge version, métadonnées structurées (développé par · copyright), liens sociaux (GitHub / Instagram / DEV) avec icônes SVG inline et pastilles au survol, séparateur central avec losange teal pulsé, halo lumineux diffus au survol, et zone LanguageSwitcher isolée. Footer compacté pour libérer de l'espace écran.
+- **Écran Destination (UX)** : recherche de dépôts avec icône loupe (vire à l'ambre au focus), bouton clear (×), compteur de résultats (`X dépôts`), liste scrollable avec scrollbar fine. Cartes de dépôts enrichies (icône, chip branche par défaut, badge lecture seule, badge de sélection circulaire teal avec glow). Recherche de branche automatique si plus de 6 branches. Option « Nouvelle branche » en carte pointillée. Validation du chemin cible en temps réel (✓ teal / bordure rouge). Message de commit avec bouton Réinitialiser et compteur de caractères. Résumé de destination (dépôt › branche › chemin) dans le sticky footer. Spinners animés pour les chargements.
+- **Écran Zone de Transfert (UX)** : glisser-déposer de fichiers, dossiers et archives ZIP directement sur la zone (détection automatique ZIP vs fichiers). Dropzone premium avec icône flottante quand vide. Barre d'outils (résumé count + taille, boutons Ajouter / Tout vider) quand des fichiers existent. Spinner animé pendant l'extraction ZIP. Feedback visuel au survol du glisser-déposer.
+- **Mémoire (blobCache)** : purge du cache des SHA de blobs après un envoi réussi pour éviter une croissance mémoire non bornée sur de longues sessions.
+- **Accessibilité** : retrait de `maximum-scale=1` du viewport, réactivant le zoom utilisateur (WCAG).
+- **Messages de fractionnement** : les clés `errors.transferExceedsPushSize` et `errors.transferExceedsFileCount` (définies mais inutilisées) sont désormais affichées sous forme de bannière informative dans l'aperçu lorsque le transfert sera fractionné en plusieurs commits.
+- **Limitations fine-grained** : la clé `connect.fineGrainedLimitations` (définie mais inutilisée) est désormais affichée sur l'écran de connexion.
+- **Erreurs de limite de transfert** : `window.alert()` remplacé par une bannière d'erreur inline dans l'écran de destination.
+- **Format des tailles** : `getTransferLimitError` reçoit désormais la locale active (tailles formatées dans la langue de l'interface).
+- **StepBar** : suppression du tableau `LABELS` mort (libellés non rendus).
+- **Design premium dark neon** : refonte complète du système visuel — palette plus sombre et profonde, accents neon amber/teal avec effets de glow, polices premium (Space Grotesk, Inter, JetBrains Mono), glassmorphism sur footer et modals, micro-animations (pulse neon, shimmer boutons, glow breathe), barre de progression avec gradient neon, boutons avec hover glow et sweep, inputs avec focus ring neon, cartes avec box-shadow premium, modals avec backdrop blur et animation d'entrée, PWA theme_color mis à jour (#08090E).
+- **Polish UI premium** : glassmorphism sur cartes/tickets/select rows/history entries (backdrop-filter + transparence), animations d'entrée d'écran (fade + slide-up), stagger animations sur les listes (nth-child delays), hover states enrichis (translateY/scale + glow), empty state illustré avec icône flottante, modals glassmorphism avec blur 24px, boutons avec scale au hover.
+- **CI** : le workflow `deploy.yml` lance désormais `npm test` avant le build.
+- **Accessibilité (aria-label)** : `AppFooter.tsx` utilise désormais `t('footer.label')` au lieu du texte codé en dur « Pied de page ».
+
+### Ajout
+- Nouveaux tests : `getTransferSplitNotice` (fileTree), affichage de `fineGrainedLimitations` et de la bannière de fractionnement (localizedScreens), `TreeView`/`ActionSheet` FR+EN.
+- Nouvelles clés i18n (FR + EN) : `dock.dropHint`, `destination.repoCount.{one,other}`, `destination.branchSearch`, `destination.noBranchResults`, `destination.resetCommitMessage`, `destination.clearSearch`, `destination.readOnlyBadge`, `destination.newBranchBadge`, `destination.summaryRoot`.
+
+### Problème connu
+- Un transfert ZIP avec un PAT Fine-grained peut rencontrer l'erreur GitHub « Resource not accessible by personal access token ». La cause n'est pas identifiée et le problème n'est pas confirmé comme résolu. Tous les Fine-grained PAT ne sont pas nécessairement concernés. Cette erreur est désormais détectée spécifiquement et affiche un message d'aide détaillé suggérant de vérifier les permissions, les dépôts sélectionnés et l'approbation de l'organisation, ainsi que l'utilisation d'un PAT Classic en remplacement.
 
 ---
 
@@ -120,10 +164,10 @@ Les versions potentielles entre V1.0.0 et V2.0.0 (par exemple V1.3, V1.4, V1.5, 
 
 ## Sources utilisées
 
-- `README.md` (français) : sections « Nouveautés V2.1.0 », « Nouveautés V2.0.0 », « Nouveautés V1.2.1 », « Nouveautés V1.2 », « Nouveautés V1.1 », « Nouveautés V1.0.0 ».
-- `README_EN.md` (anglais) : sections « What's New in V2.1.0 », « What's New in V2.0.0 », « What's New in V1.2.1 », « What's New in V1.2 », « What's New in V1.1 », « What's New in V1.0.0 ».
-- `package.json` : numéro de version actuel (2.1.0).
-- Code source (`src/services/github.ts`, `src/services/tokenType.ts`, `src/i18n/messages/fr.ts`, `src/i18n/messages/en.ts`, `src/components/LanguageSwitcher.tsx`) : confirmation de l'implémentation des fonctionnalités documentées pour V2.1.0.
+- `README.md` (français) : sections « Nouveautés V2.1.1 », « Nouveautés V2.1.0 », « Nouveautés V2.0.0 », « Nouveautés V1.2.1 », « Nouveautés V1.2 », « Nouveautés V1.1 », « Nouveautés V1.0.0 ».
+- `README_EN.md` (anglais) : sections « What's New in V2.1.1 », « What's New in V2.1.0 », « What's New in V2.0.0 », « What's New in V1.2.1 », « What's New in V1.2 », « What's New in V1.1 », « What's New in V1.0.0 ».
+- `package.json` : numéro de version actuel (2.1.1).
+- Code source (`src/services/github.ts`, `src/services/tokenType.ts`, `src/i18n/messages/fr.ts`, `src/i18n/messages/en.ts`, `src/components/LanguageSwitcher.tsx`) : confirmation de l'implémentation des fonctionnalités documentées pour V2.1.1.
 
 ## Limitations
 

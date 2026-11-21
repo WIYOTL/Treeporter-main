@@ -20,7 +20,27 @@ interface Props {
   onBack: () => void
   onContinue: () => void
   onRetryBranches: () => void
+  transferLimitError: MessageDescriptor | null
+  onDismissTransferLimitError: () => void
 }
+
+const SEARCH_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className="destination-search-icon">
+    <path d="M21 21l-4.35-4.35M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" />
+  </svg>
+)
+
+const CLOSE_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className="destination-search-close-icon">
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+)
+
+const CHECK_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className="destination-check-icon">
+    <path d="M5 13l4 4L19 7" />
+  </svg>
+)
 
 export function ScreenDestination({
   repos,
@@ -38,9 +58,12 @@ export function ScreenDestination({
   onBack,
   onContinue,
   onRetryBranches,
+  transferLimitError,
+  onDismissTransferLimitError,
 }: Props) {
-  const { t, formatMessage } = useI18n()
+  const { t, plural, formatMessage, formatNumber } = useI18n()
   const [repoQuery, setRepoQuery] = useState('')
+  const [branchQuery, setBranchQuery] = useState('')
   const [newBranchMode, setNewBranchMode] = useState(false)
   const [newBranchName, setNewBranchName] = useState('')
 
@@ -54,9 +77,19 @@ export function ScreenDestination({
     }
   }, [destination.branch])
 
+  useEffect(() => {
+    setBranchQuery('')
+  }, [destination.repo?.fullName])
+
   const filteredRepos = repos.filter((repo) =>
     repo.fullName.toLowerCase().includes(repoQuery.toLowerCase())
   )
+
+  const filteredBranches = branches.filter((b) =>
+    b.toLowerCase().includes(branchQuery.toLowerCase())
+  )
+
+  const showBranchSearch = branches.length > 6
 
   const targetPathError = getTargetPathError(
     destination.targetPath
@@ -73,104 +106,133 @@ export function ScreenDestination({
       !targetPathError
   )
 
+  const showSummary = Boolean(destination.repo && destination.branch)
+
+  const commitDefault = destination.commitMessage === t('destination.defaultCommitMessage')
+
   return (
     <div>
       <div className="h1">{t('destination.title')}</div>
 
       <p className="p-dim">{t('destination.instructions')}</p>
 
-      <div className="section-label">{t('destination.repository')}</div>
+      <div className="destination-step">
+        <div className="section-label">{t('destination.repository')}</div>
 
-      {loadingRepos ? (
-        <div className="p-dim">{t('destination.loadingRepositories')}</div>
-      ) : repositoryLoadError ? (
-        <div
-          className="banner banner-error"
-          style={{ marginBottom: 12 }}
-        >
-          <div>
-            {t('destination.repositoryLoadFailed')}
+        {loadingRepos ? (
+          <div className="destination-loading">
+            <span className="destination-spinner" aria-hidden="true" />
+            <span className="p-dim">{t('destination.loadingRepositories')}</span>
           </div>
-
-          {formatMessage(repositoryLoadError)}
-
-          <button
-            className="btn btn-secondary btn-sm"
-            style={{
-              display: 'block',
-              marginTop: 10,
-            }}
-            onClick={() => {
-              void loadRepos()
-            }}
-          >
-            {t('common.retry')}
-          </button>
-        </div>
-      ) : (
-        <>
+        ) : repositoryLoadError ? (
           <div
-            className="field"
-            style={{ marginBottom: 10 }}
+            className="banner banner-error"
+            style={{ marginBottom: 12 }}
           >
-            <input
-              placeholder={t('destination.searchRepository')}
-              value={repoQuery}
-              onChange={(event) =>
-                setRepoQuery(event.target.value)
-              }
-            />
+            <div>
+              {t('destination.repositoryLoadFailed')}
+            </div>
+
+            {formatMessage(repositoryLoadError)}
+
+            <button
+              className="btn btn-secondary btn-sm"
+              style={{
+                display: 'block',
+                marginTop: 10,
+              }}
+              onClick={() => {
+                void loadRepos()
+              }}
+            >
+              {t('common.retry')}
+            </button>
           </div>
+        ) : (
+          <>
+            <div className="destination-search">
+              {SEARCH_ICON}
+              <input
+                placeholder={t('destination.searchRepository')}
+                value={repoQuery}
+                onChange={(event) =>
+                  setRepoQuery(event.target.value)
+                }
+              />
+              {repoQuery.length > 0 && (
+                <button
+                  type="button"
+                  className="destination-search-clear"
+                  aria-label={t('destination.clearSearch')}
+                  onClick={() => setRepoQuery('')}
+                >
+                  {CLOSE_ICON}
+                </button>
+              )}
+            </div>
 
-          <div
-            style={{
-              maxHeight: 220,
-              overflowY: 'auto',
-            }}
-          >
-            {filteredRepos.map((repo) => (
-              <button
-                key={repo.fullName}
-                className={`select-row ${
-                  destination.repo?.fullName === repo.fullName
-                    ? 'is-selected'
-                    : ''
-                }`}
-                style={{ width: '100%' }}
-                onClick={() => {
-                  onSelectRepo(repo)
-                  setNewBranchMode(false)
-                }}
-              >
-                <div>
-                  <div className="select-row-title">
-                    {repo.fullName}
-                  </div>
-
-                  <div className="select-row-sub">
-                    {t('destination.defaultBranch', { branch: repo.defaultBranch })}
-                    {repo.canPush === false
-                      ? t('destination.readOnly')
-                      : ''}
-                  </div>
-                </div>
-
-                {destination.repo?.fullName === repo.fullName && (
-                  <span>✓</span>
+            {repos.length > 0 && (
+              <div className="destination-count">
+                {plural(
+                  'destination.repoCount.one',
+                  'destination.repoCount.other',
+                  repoQuery.length > 0 ? filteredRepos.length : repos.length
                 )}
-              </button>
-            ))}
-
-            {filteredRepos.length === 0 && (
-              <div className="p-dim">
-                {repoQuery.length > 0
-                  ? t('destination.noSearchResults')
-                  : t('destination.noRepositories')}
               </div>
             )}
-          </div>
-        </>
-      )}
+
+            <div className="destination-repo-list">
+              {filteredRepos.map((repo) => {
+                const isSelected = destination.repo?.fullName === repo.fullName
+                const isReadOnly = repo.canPush === false
+                return (
+                  <button
+                    key={repo.fullName}
+                    className={`select-row destination-row ${
+                      isSelected ? 'is-selected' : ''
+                    }`}
+                    style={{ width: '100%' }}
+                    onClick={() => {
+                      onSelectRepo(repo)
+                      setNewBranchMode(false)
+                    }}
+                  >
+                    <span className="destination-row-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                      </svg>
+                    </span>
+
+                    <span className="destination-row-main">
+                      <span className="select-row-title">{repo.fullName}</span>
+                      <span className="destination-row-badges">
+                        <span className="repo-chip">{repo.defaultBranch}</span>
+                        {isReadOnly && (
+                          <span className="repo-chip repo-chip-readonly">
+                            {t('destination.readOnlyBadge')}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+
+                    {isSelected && (
+                      <span className="destination-check">{CHECK_ICON}</span>
+                    )}
+                  </button>
+                )
+              })}
+
+              {filteredRepos.length === 0 && (
+                <div className="destination-empty">
+                  {repoQuery.length > 0
+                    ? t('destination.noSearchResults')
+                    : t('destination.noRepositories')}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
 
       {destination.repo &&
         destination.repo.canPush === false && (
@@ -184,159 +246,260 @@ export function ScreenDestination({
 
       {destination.repo && (
         <>
-          <div className="section-label">{t('destination.branch')}</div>
+          <div className="destination-step">
+            <div className="section-label">{t('destination.branch')}</div>
 
-          {loadingBranches ? (
-            <div className="p-dim">{t('destination.loadingBranches')}</div>
-          ) : emptyRepo ? (
-            <div
-              className="banner banner-info"
-              style={{ marginBottom: 12 }}
-            >
-              {t('destination.emptyRepository')}
-            </div>
-          ) : branchError ? (
-            <div
-              className="banner banner-error"
-              style={{ marginBottom: 12 }}
-            >
-              {t('destination.branchLoadFailed')}{' '}
-              {formatMessage(branchError)}
-              <button
-                className="btn btn-secondary btn-sm"
-                style={{
-                  display: 'block',
-                  marginTop: 10,
-                }}
-                onClick={() => {
-                  void onRetryBranches()
-                }}
+            {loadingBranches ? (
+              <div className="destination-loading">
+                <span className="destination-spinner" aria-hidden="true" />
+                <span className="p-dim">{t('destination.loadingBranches')}</span>
+              </div>
+            ) : emptyRepo ? (
+              <div
+                className="banner banner-info"
+                style={{ marginBottom: 12 }}
               >
-                {t('common.retry')}
-              </button>
-            </div>
-          ) : (
-            <>
-              {branches.map((branchName) => (
+                {t('destination.emptyRepository')}
+              </div>
+            ) : branchError ? (
+              <div
+                className="banner banner-error"
+                style={{ marginBottom: 12 }}
+              >
+                {t('destination.branchLoadFailed')}{' '}
+                {formatMessage(branchError)}
                 <button
-                  key={branchName}
-                  className={`select-row ${
-                    !newBranchMode &&
-                    destination.branch?.name === branchName
-                      ? 'is-selected'
-                    : ''
-                  }`}
-                  style={{ width: '100%' }}
+                  className="btn btn-secondary btn-sm"
+                  style={{
+                    display: 'block',
+                    marginTop: 10,
+                  }}
                   onClick={() => {
-                    setNewBranchMode(false)
-                    onChange({
-                      branch: {
-                        name: branchName,
-                        isNew: false,
-                      },
-                    })
+                    void onRetryBranches()
                   }}
                 >
-                  <div className="select-row-title">
-                    {branchName}
-                  </div>
-
-                  {!newBranchMode &&
-                    destination.branch?.name === branchName && (
-                      <span>✓</span>
-                    )}
+                  {t('common.retry')}
                 </button>
-              ))}
-
-              <button
-                className={`select-row ${
-                  newBranchMode ? 'is-selected' : ''
-                }`}
-                style={{ width: '100%' }}
-                onClick={() => setNewBranchMode(true)}
-              >
-                <div className="select-row-title">
-                  {t('destination.newBranch')}
-                </div>
-              </button>
-
-              {newBranchMode && (
-                <div
-                  className="field"
-                  style={{ marginTop: 8 }}
-                >
-                  <input
-                    placeholder={t('destination.newBranchPlaceholder')}
-                    value={newBranchName}
-                    onChange={(event) => {
-                      const branchName = event.target.value
-
-                      setNewBranchName(branchName)
-
-                      onChange({
-                        branch: {
-                          name: branchName.trim(),
-                          isNew: true,
-                        },
-                      })
-                    }}
-                  />
-
-                  <div className="field-hint">
-                    {t('destination.branchCreatedFrom', { branch: destination.repo.defaultBranch })}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-
-          <div className="section-label">
-            {t('destination.targetPath')}
-          </div>
-
-          <div className="field">
-            <input
-              placeholder={t('destination.targetPathPlaceholder')}
-              value={destination.targetPath}
-              onChange={(event) =>
-                onChange({
-                  targetPath: event.target.value,
-                })
-              }
-            />
-
-            <div className="field-hint">
-              {t('destination.targetPathHint')}
-            </div>
-
-            {targetPathError && (
-              <div
-                className="field-hint"
-                style={{ color: 'var(--red)' }}
-              >
-                {t('destination.invalidTargetPath', { reason: targetPathError })}
               </div>
+            ) : (
+              <>
+                {showBranchSearch && (
+                  <div className="destination-search">
+                    {SEARCH_ICON}
+                    <input
+                      placeholder={t('destination.branchSearch')}
+                      value={branchQuery}
+                      onChange={(event) => setBranchQuery(event.target.value)}
+                    />
+                    {branchQuery.length > 0 && (
+                      <button
+                        type="button"
+                        className="destination-search-clear"
+                        aria-label={t('destination.clearSearch')}
+                        onClick={() => setBranchQuery('')}
+                      >
+                        {CLOSE_ICON}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className="destination-branch-list">
+                  {filteredBranches.map((branchName) => {
+                    const isSelected =
+                      !newBranchMode &&
+                      destination.branch?.name === branchName
+                    return (
+                      <button
+                        key={branchName}
+                        className={`select-row destination-row destination-row-branch ${
+                          isSelected ? 'is-selected' : ''
+                        }`}
+                        style={{ width: '100%' }}
+                        onClick={() => {
+                          setNewBranchMode(false)
+                          onChange({
+                            branch: {
+                              name: branchName,
+                              isNew: false,
+                            },
+                          })
+                        }}
+                      >
+                        <span className="destination-row-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24">
+                            <path d="M6 3a3 3 0 1 0 0 6c.35 0 .69-.07 1-.19V11a3 3 0 0 0 3 3h1v1.81A3 3 0 1 0 13 16v-4h1a3 3 0 0 0 3-3V8.81A3 3 0 1 0 15 8.4V11a1 1 0 0 1-1 1h-1V8.81A3 3 0 1 0 11 8.4V9H10a1 1 0 0 1-1-1V8.81A3 3 0 1 0 6 3z" />
+                          </svg>
+                        </span>
+                        <span className="select-row-title">{branchName}</span>
+                        {isSelected && (
+                          <span className="destination-check">{CHECK_ICON}</span>
+                        )}
+                      </button>
+                    )
+                  })}
+
+                  {filteredBranches.length === 0 && branchQuery.length > 0 && (
+                    <div className="destination-empty">
+                      {t('destination.noBranchResults')}
+                    </div>
+                  )}
+
+                  <button
+                    className={`select-row destination-row destination-row-new ${
+                      newBranchMode ? 'is-selected' : ''
+                    }`}
+                    style={{ width: '100%' }}
+                    onClick={() => setNewBranchMode(true)}
+                  >
+                    <span className="destination-row-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24">
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
+                    </span>
+                    <span className="select-row-title">
+                      {t('destination.newBranch')}
+                    </span>
+                    {newBranchMode && (
+                      <span className="destination-check">{CHECK_ICON}</span>
+                    )}
+                  </button>
+                </div>
+
+                {newBranchMode && (
+                  <div className="field destination-newbranch" style={{ marginTop: 8 }}>
+                    <input
+                      placeholder={t('destination.newBranchPlaceholder')}
+                      value={newBranchName}
+                      onChange={(event) => {
+                        const branchName = event.target.value
+
+                        setNewBranchName(branchName)
+
+                        onChange({
+                          branch: {
+                            name: branchName.trim(),
+                            isNew: true,
+                          },
+                        })
+                      }}
+                    />
+
+                    <div className="field-hint">
+                      {t('destination.branchCreatedFrom', { branch: destination.repo.defaultBranch })}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
 
-          <div className="section-label">
-            {t('destination.commitMessage')}
+          <div className="destination-step">
+            <div className="section-label">
+              {t('destination.targetPath')}
+            </div>
+
+            <div
+              className={`field destination-path ${
+                targetPathError ? 'is-invalid' : ''
+              }`}
+            >
+              <div className="destination-path-input">
+                <input
+                  placeholder={t('destination.targetPathPlaceholder')}
+                  value={destination.targetPath}
+                  onChange={(event) =>
+                    onChange({
+                      targetPath: event.target.value,
+                    })
+                  }
+                />
+                {destination.targetPath.length > 0 && !targetPathError && (
+                  <span className="destination-path-valid" aria-hidden="true">
+                    {CHECK_ICON}
+                  </span>
+                )}
+              </div>
+
+              <div className="field-hint">
+                {t('destination.targetPathHint')}
+              </div>
+
+              {targetPathError && (
+                <div
+                  className="field-hint destination-path-error"
+                >
+                  {t('destination.invalidTargetPath', { reason: targetPathError })}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="field">
-            <textarea
-              value={destination.commitMessage}
-              onChange={(event) =>
-                onChange({
-                  commitMessage: event.target.value,
-                })
-              }
-            />
+          <div className="destination-step">
+            <div className="section-label destination-commit-label">
+              <span>{t('destination.commitMessage')}</span>
+              {!commitDefault && (
+                <button
+                  type="button"
+                  className="destination-reset"
+                  onClick={() =>
+                    onChange({
+                      commitMessage: t('destination.defaultCommitMessage'),
+                    })
+                  }
+                >
+                  {t('destination.resetCommitMessage')}
+                </button>
+              )}
+            </div>
+
+            <div className="field destination-commit">
+              <textarea
+                value={destination.commitMessage}
+                onChange={(event) =>
+                  onChange({
+                    commitMessage: event.target.value,
+                  })
+                }
+              />
+              <div className="destination-commit-meta">
+                <span>{formatNumber(destination.commitMessage.length)}</span>
+              </div>
+            </div>
           </div>
         </>
       )}
 
+      {transferLimitError && (
+        <div className="banner banner-error" style={{ marginBottom: 12 }}>
+          {formatMessage(transferLimitError)}
+          <button className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={onDismissTransferLimitError}>
+            {t('common.understood')}
+          </button>
+        </div>
+      )}
+
       <div className="sticky-footer">
+        {showSummary && (
+          <div className="destination-summary">
+            <span className="destination-summary-repo">
+              {destination.repo?.fullName}
+            </span>
+            <span className="destination-summary-sep" aria-hidden="true">›</span>
+            <span className="destination-summary-branch">
+              {destination.branch?.name || '—'}
+            </span>
+            {destination.targetPath.trim() && (
+              <>
+                <span className="destination-summary-sep" aria-hidden="true">›</span>
+                <span className="destination-summary-path">
+                  {destination.targetPath}
+                </span>
+              </>
+            )}
+          </div>
+        )}
+
         <button
           className="btn btn-primary"
           disabled={!canContinue}

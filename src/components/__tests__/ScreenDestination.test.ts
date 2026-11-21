@@ -39,6 +39,8 @@ function renderScreen(overrides: Partial<ScreenDestinationProps> = {}, locale: '
     onChange: () => {},
     onBack: () => {},
     onContinue: () => {},
+    transferLimitError: null,
+    onDismissTransferLimitError: () => {},
     ...overrides,
   }
 

@@ -194,9 +194,3 @@ describe('getMaxFileSize', () => {
     expect(getMaxFileSize()).toBe(100 * 1024 * 1024)
   })
 })
-
-describe('getMaxFileSize', () => {
-  it('should return 100 MB', () => {
-    expect(getMaxFileSize()).toBe(100 * 1024 * 1024)
-  })
-})

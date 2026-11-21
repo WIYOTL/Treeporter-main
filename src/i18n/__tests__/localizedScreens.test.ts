@@ -11,6 +11,7 @@ import { HelpModal } from '../../components/HelpModal'
 import { CreditsModal } from '../../components/CreditsModal'
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../I18nProvider'
 import type { Destination } from '../../types'
+import { MAX_RECOMMENDED_FILE_COUNT_PER_COMMIT, filesToDocked } from '../../services/fileTree'
 
 const destination: Destination = {
   repo: { owner: 'test', name: 'tree', fullName: 'test/tree', defaultBranch: 'main' },
@@ -56,6 +57,10 @@ describe('localized screens', () => {
     expect(english).toContain('Workflows: Read and write')
     expect(english).toContain('one owner')
     expect(english).toContain('sent directly to the GitHub API')
+
+    // Fine-grained limitations note is shown in both languages
+    expect(french).toContain('GitHub limite encore certains usages des Fine-grained PAT')
+    expect(english).toContain('GitHub still limits some fine-grained PAT use')
 
     const permissionError = { key: 'errors.permissionsRequired', values: { permissions: 'contents=write' } } as const
     const frenchPermission = markup('fr', createElement(ScreenConnect, { ...props, error: permissionError }))
@@ -104,7 +109,9 @@ describe('localized screens', () => {
 
   it('renders transfer area empty states and archive errors in both languages', () => {
     const props = {
-      files: [], onAdd: () => {}, onAddZip: () => {}, onRemove: () => {}, onClear: () => {}, onContinue: () => {},
+      files: [], onAdd: () => {}, onAddZip: () => {}, onRemove: () => {},
+      onRequestClear: () => {}, onConfirmClear: () => {}, onCancelClear: () => {},
+      clearConfirmOpen: false, clearConfirmMessage: '', onContinue: () => {},
       overwriteNotice: null, onDismissOverwriteNotice: () => {}, zipLoading: false,
       zipError: { key: 'dock.zipUnreadable', values: { filename: 'backup.zip' } } as const, onDismissZipError: () => {},
     }
@@ -149,6 +156,25 @@ describe('localized screens', () => {
     expect(sendingFr).toContain('Envoi en cours')
     expect(sendingFr).toContain('Connexion impossible')
     expect(sendingFr).toContain('Détail technique : 403 Forbidden')
+  })
+
+  it('shows a split notice banner in the preview when the transfer will be split into multiple commits', () => {
+    const makeFile = (name: string, content: string) => new File([content], name, { type: 'text/plain' })
+    const manyFiles = Array.from({ length: MAX_RECOMMENDED_FILE_COUNT_PER_COMMIT + 1 }, (_, i) => makeFile(`file${i}.txt`, 'x'))
+    const files = filesToDocked(manyFiles)
+
+    const previewProps: ComponentProps<typeof ScreenPreview> = {
+      files, destination, onToggleExclude: () => {}, onBack: () => {}, onSend: () => {},
+      existingPaths: new Set(), conflictLoading: false, conflictCheckError: null,
+      conflictChoices: new Map(), onSetConflictChoice: () => {}, onApplyBulkConflictChoice: () => {},
+    }
+    const previewEn = markup('en', createElement(ScreenPreview, previewProps))
+    const previewFr = markup('fr', createElement(ScreenPreview, previewProps))
+
+    expect(previewEn).toContain('The number of files exceeds')
+    expect(previewEn).toContain('split files into multiple commits')
+    expect(previewFr).toContain('Le nombre de fichiers dépasse')
+    expect(previewFr).toContain('fractionner les fichiers en plusieurs commits')
   })
 
   it('renders result, pull request errors, help, and credits in English', () => {

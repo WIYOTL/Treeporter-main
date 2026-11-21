@@ -236,6 +236,93 @@ PAT ; Treeporter n'utilise que l'identifiant public du compte à cette étape.
 > le dépôt peut être inaccessible, la permission insuffisante ou, pour une organisation, l'autorisation SSO requise.
 > Les diagnostics détaillés dépendent des informations que GitHub rend disponibles au navigateur.
 
+## Nouveautés V2.1.1
+
+### Corrections i18n
+- **TreeView** : les raisons d'exclusion (dossier `.git`, `node_modules`, fichiers `.env`, etc.) s'affichent désormais traduites au lieu de la clé technique brute (ex. `file.exclude.env`).
+- **TreeView** : le compteur d'éléments par dossier (« élément(s) ») et le libellé d'accessibilité du bouton supprimer sont désormais traduits en anglais.
+- **ActionSheet** : le bouton « Annuler » du menu « + Ajouter » est désormais traduit.
+
+### Correction Google Analytics (CSP)
+- Le hash SHA-256 du script gtag inline était invalide et bloquait Google Analytics sous la politique de sécurité du contenu (erreurs console). Le script est désormais externalisé, supprimant le besoin de hash. GA s'initialise sans erreur.
+
+### Correction : ajout d'archive ZIP inaccessible
+- **Bug** : l'ActionSheet (« + Ajouter ») était rendu à l'intérieur du conteneur de contenu (`position: relative; z-index: 1`), créant un contexte d'empilement. Le pied de page global se peignait au-dessus de la partie basse de l'ActionSheet, masquant l'option d'ajout d'archive `.zip` sur mobile.
+- **Fix** : l'ActionSheet est désormais rendu via un portail React vers `document.body`, s'affichant au-dessus de tous les éléments. L'ajout de fichiers, dossiers et archives ZIP fonctionne à nouveau.
+
+### Correction : bouton « + + Ajouter »
+- Le bouton « Ajouter » de la zone de transfert affichait « + + Ajouter » (double préfixe). Désormais « + Ajouter » correctement.
+
+### Correction : chevauchement du sticky footer
+- Le sticky footer (bouton Continuer) utilisait des marges négatives codées en dur, désalignées sur certains écrans et chevauchant le contenu. Désormais aligné via des variables CSS cohérentes à toutes les tailles d'écran, et le contenu n'est jamais masqué.
+
+### Fiabilité des transferts
+- **Branche temporaire** : lors d'un transfert fractionné (plusieurs commits) sur une branche existante, la branche temporaire `treeporter-temp-*` est désormais supprimée de façon garantie, même en cas de conflit 409 ou d'erreur réseau (évite les branches résiduelles sur le dépôt).
+- **Mémoire** : le cache des SHA de blobs est purgé après un envoi réussi pour éviter une croissance mémoire sur de longues sessions.
+- **Retry en mode batching** : en cas d'échec partiel d'un transfert fractionné, le bouton « Réessayer » renvoie désormais tous les fichiers (au lieu des seuls fichiers en erreur), garantissant la cohérence de la chaîne de commits. Le cache des blobs évite le ré-upload.
+- **Démo batching** : le mode démo simule désormais le fractionnement (>1000 fichiers ou >1 Go) avec affichage de la progression par batch.
+
+### Messages de fractionnement
+- Lorsqu'un transfert dépasse la taille recommandée par commit (1 Go) ou le nombre de fichiers recommandé (1000), une bannière informative l'indique dans l'aperçu (le transfert est fractionné automatiquement en plusieurs commits).
+
+### Limitations des PAT fine-grained
+- Une note d'information sur les limitations des PAT fine-grained (écriture dans certains dépôts publics) est désormais affichée sur l'écran de connexion.
+
+### Accessibilité et UX
+- Le zoom utilisateur est réactivé (retrait de `maximum-scale=1`).
+- Les erreurs de limite de transfert s'affichent dans une bannière inline au lieu d'une alerte native `window.alert`.
+- Le format des tailles de fichiers respecte la langue de l'interface dans les messages d'erreur.
+- Crédits : « JSZip » corrigé en « fflate » (dépendance réelle).
+- aria-label du footer traduit via i18n (`t('footer.label')`).
+
+### Design premium dark neon
+- **Palette repensée** : fond ultra-sombre (#08090E), surfaces en couches, accents neon amber (#f0b84a) et teal (#3ee8b0) avec effets de glow subtils.
+- **Typographie premium** : Space Grotesk (titres), Inter (corps, weights 300-700), JetBrains Mono (code, paths).
+- **Background immersif** : double gradient radial (amber en haut, teal en bas) + orbe animé (glow breathe).
+- **Effets neon** : glow sur les boutons primaires (amber), focus ring neon sur les inputs, status dots avec pulse lumineux, barre de progression avec gradient neon amber→teal.
+- **Glassmorphism** : footer avec backdrop blur, modals avec backdrop floutté et animation d'entrée (modal-rise).
+- **Micro-animations** : shimmer sweep sur boutons primaires, pulse neon sur les dots actifs, hover glow sur cartes et sélections.
+- **Composants premium** : cartes avec box-shadow, boutons avec hover translateY + glow, modals avec gradient et shadow, ActionSheet avec glass effect.
+- **PWA** : theme_color et background_color mis à jour vers #08090E.
+- **ConfirmModal** : les confirmations natives `window.confirm` (déconnexion, vidage du dock) sont remplacées par un modal premium glassmorphism avec icône, danger styling et animation.
+- **Erreur Fine-grained PAT** : l'erreur « Resource not accessible by personal access token » est désormais détectée spécifiquement avec un message d'aide détaillé.
+
+### Pied de page premium
+- **Marque** : « Treeporter » en dégradé amber→teal avec badge de version `v2.1.1`.
+- **Métadonnées** : développé par Wiyotl · copyright, avec puces séparatrices.
+- **Liens sociaux** : GitHub, Instagram, DEV Community avec icônes SVG inline et pastilles lumineuses au survol.
+- **Séparateur central** : losange teal pulsé avec animation.
+- **Halo lumineux** : dégradé diffus en haut du footer qui s'intensifie au survol.
+- **Switcher de langue** : isolé dans sa propre zone avec séparateur.
+- Footer compacté pour libérer de l'espace écran sur mobile.
+
+### Système responsive
+- **Breakpoints progressifs** : 360px (très petits mobiles), 420px (petits mobiles), 600px (tablettes), 900px (desktop), 1100px (desktop large).
+- **Variables CSS** : `--content-pad-x` / `--content-pad-bottom` pour un alignement parfait du contenu et du sticky footer à toutes les tailles.
+- **Cibles tactiles** : boutons et liens agrandis (36-46px) sur écrans tactiles.
+- **Mode paysage mobile** : topbar et footer compactés, halo masqué.
+- **Safe-area** : prise en compte des encoches latérales (`--safe-left`/`--safe-right`) sur appareils à encoche.
+
+### Écran Zone de Transfert
+- **Glisser-déposer** : déposez des fichiers, dossiers ou archives `.zip` directement sur la zone (détection automatique ZIP vs fichiers).
+- **Dropzone premium** : icône flottante, titre, description et bouton « + Ajouter » quand la zone est vide.
+- **Barre d'outils** : résumé (nombre d'éléments + taille totale) avec boutons Ajouter / Tout vider.
+- **Spinner animé** pendant l'extraction des archives ZIP.
+- **Feedback visuel** au survol du glisser-déposer (bordure teal + glow).
+
+### Écran Destination
+- **Recherche de dépôts** : champ avec icône loupe (vire à l'ambre au focus), bouton clear (×), compteur de résultats (`X dépôts`), liste scrollable.
+- **Cartes de dépôts** : icône, nom, chip branche par défaut, badge lecture seule, badge de sélection circulaire teal avec glow.
+- **Recherche de branche** : apparaît automatiquement si plus de 6 branches.
+- **Nouvelle branche** : carte pointillée avec icône `+`.
+- **Validation du chemin cible** en temps réel (✓ teal si valide, bordure rouge si invalide).
+- **Message de commit** : bouton Réinitialiser + compteur de caractères.
+- **Résumé de destination** (dépôt › branche › chemin) dans le sticky footer.
+- **Spinners animés** pour les chargements de dépôts et de branches.
+
+### Problème connu
+- Un transfert ZIP avec un PAT Fine-grained peut rencontrer l'erreur GitHub « Resource not accessible by personal access token ». La cause n'est pas identifiée et le problème n'est pas confirmé comme résolu. Tous les Fine-grained PAT ne sont pas nécessairement concernés. Cette erreur est désormais détectée spécifiquement et affiche un message d'aide détaillé suggérant de vérifier les permissions, les dépôts sélectionnés et l'approbation de l'organisation, ainsi que l'utilisation d'un PAT Classic en remplacement.
+
 ## Nouveautés V2.1.0
 
 ### Internationalisation complète
@@ -353,7 +440,7 @@ automatiquement le site.
 cd treeporter
 git init
 git add .
-git commit -m "Treeporter V2.1.0"
+git commit -m "Treeporter V2.1.1"
 git branch -M main
 git remote add origin https://github.com/<ton-compte>/<nom-du-repo>.git
 git push -u origin main

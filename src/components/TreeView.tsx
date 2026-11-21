@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { buildTree, formatBytes } from '../services/fileTree'
 import type { DockedFile } from '../types'
+import { useI18n } from '../i18n/I18nProvider'
 
 interface Props {
   files: DockedFile[]
@@ -36,6 +37,8 @@ function TreeLevel({
   closedPaths: Set<string>
   onToggle: (path: string, isOpen: boolean) => void
 }) {
+  const { locale, t, plural } = useI18n()
+
   return (
     <>
       {nodes.map((node) =>
@@ -48,7 +51,9 @@ function TreeLevel({
           >
             <summary className="folder-row">
               📁 {node.name}
-              <span className="count">· {countFiles(node)} élément{countFiles(node) > 1 ? 's' : ''}</span>
+              <span className="count">
+                {plural('tree.folderCount.one', 'tree.folderCount.other', countFiles(node))}
+              </span>
             </summary>
             <div style={{ paddingLeft: 16 }}>
               <TreeLevel nodes={node.children} onRemove={onRemove} closedPaths={closedPaths} onToggle={onToggle} />
@@ -60,12 +65,12 @@ function TreeLevel({
             <div className="ticket-body">
               <div className="ticket-path">{node.name}</div>
               <div className="ticket-meta">
-                {formatBytes(node.file.size)}
-                {node.file.excluded ? ` · exclu (${node.file.excludeReason})` : ''}
+                {formatBytes(node.file.size, locale)}
+                {node.file.excluded ? ` ${t('tree.excluded', { reason: node.file.excludeReason ? t(node.file.excludeReason) : '' })}` : ''}
               </div>
             </div>
             {onRemove && (
-              <button className="ticket-remove" onClick={() => onRemove(node.file!.id)} aria-label="Supprimer">
+              <button className="ticket-remove" onClick={() => onRemove(node.file!.id)} aria-label={t('tree.removeFile')}>
                 ✕
               </button>
             )}

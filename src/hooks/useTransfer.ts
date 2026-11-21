@@ -85,8 +85,15 @@ export function useTransfer(providerRef: RefObject<GitProvider | null>) {
     conflictChoices: Map<string, ConflictResolution>,
     existingPaths: Set<string> | null
   ): Promise<SendResult | null> {
-    const failedIds = items.filter((i) => i.status === 'error').map((i) => i.id)
-    return runCommit(destination, files, conflictChoices, existingPaths, failedIds.length > 0 ? failedIds : undefined)
+    // En mode batching, ne pas filtrer sur les seuls fichiers en erreur : le retry
+    // doit renvoyer tous les fichiers pour que la chaîne de commits soit cohérente
+    // (chaque batch a besoin du parent SHA du batch précédent). Le blobCache évite
+    // de ré-uploader les blobs déjà envoyés.
+    const isBatched = totalBatches > 1
+    const failedIds = isBatched
+      ? undefined
+      : items.filter((i) => i.status === 'error').map((i) => i.id)
+    return runCommit(destination, files, conflictChoices, existingPaths, failedIds && failedIds.length > 0 ? failedIds : undefined)
   }
 
   function resetTransfer() {

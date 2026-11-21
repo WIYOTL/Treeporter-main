@@ -14,6 +14,7 @@ export function useDock() {
   const [overwriteNotice, setOverwriteNotice] = useState<string[] | null>(null)
   const [zipLoading, setZipLoading] = useState(false)
   const [zipError, setZipError] = useState<MessageDescriptor | null>(null)
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false)
 
   function mergeAndNotify(added: DockedFile[]) {
     setFiles((prev) => {
@@ -48,11 +49,19 @@ export function useDock() {
     setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, excluded: !f.excluded } : f)))
   }
 
-  function handleClearWithConfirm() {
-    if (files.length === 0 || window.confirm(t('dock.clearConfirm', { count: formatNumber(files.length) }))) {
-      setFiles([])
-      setOverwriteNotice(null)
-    }
+  function requestClear() {
+    if (files.length === 0) return
+    setClearConfirmOpen(true)
+  }
+
+  function confirmClear() {
+    setFiles([])
+    setOverwriteNotice(null)
+    setClearConfirmOpen(false)
+  }
+
+  function cancelClear() {
+    setClearConfirmOpen(false)
   }
 
   function dismissOverwriteNotice() {
@@ -68,6 +77,7 @@ export function useDock() {
     setOverwriteNotice(null)
     setZipLoading(false)
     setZipError(null)
+    setClearConfirmOpen(false)
   }
 
   return {
@@ -75,11 +85,15 @@ export function useDock() {
     overwriteNotice,
     zipLoading,
     zipError,
+    clearConfirmOpen,
+    clearConfirmMessage: t('dock.clearConfirm', { count: formatNumber(files.length) }),
     handleAdd,
     handleAddZip,
     handleRemove,
     handleToggleExclude,
-    handleClearWithConfirm,
+    requestClear,
+    confirmClear,
+    cancelClear,
     dismissOverwriteNotice,
     dismissZipError,
     resetDock,

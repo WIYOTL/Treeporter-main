@@ -32,6 +32,7 @@ import { ScreenResult } from './components/ScreenResult'
 import { AppFooter } from './components/AppFooter'
 import { CreditsModal } from './components/CreditsModal'
 import { HelpModal } from './components/HelpModal'
+import { ConfirmModal } from './components/ConfirmModal'
 import { LanguageSwitcher } from './components/LanguageSwitcher'
 import { useI18n } from './i18n/I18nProvider'
 import { messageFromError } from './i18n/message'
@@ -76,8 +77,12 @@ export default function App() {
   const [branchWasCreated, setBranchWasCreated] =
     useState(false)
 
+  const [transferLimitError, setTransferLimitError] =
+    useState<MessageDescriptor | null>(null)
+
   const [creditsOpen, setCreditsOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [disconnectConfirmOpen, setDisconnectConfirmOpen] = useState(false)
 
   const auth = useAuth(setScreen)
   const dock = useDock()
@@ -140,13 +145,13 @@ export default function App() {
     }
 
     // Vérifier les limites de transfert avant de continuer
-    const limitError = getTransferLimitError(dock.files)
+    const limitError = getTransferLimitError(dock.files, locale)
     if (limitError) {
-      // Afficher une alerte avec le message d'erreur
-      window.alert(t(limitError.key, limitError.values))
+      setTransferLimitError(limitError)
       return
     }
 
+    setTransferLimitError(null)
     setScreen('preview')
 
     await conflicts.checkConflicts(
@@ -274,14 +279,23 @@ export default function App() {
   }
 
   async function handleDisconnect() {
-    const confirmed = window.confirm(
-      t('app.disconnectConfirm')
-    )
+    setDisconnectConfirmOpen(true)
+  }
 
-    if (!confirmed) {
-      return
-    }
+  async function handleExitDemo() {
+    await auth.disconnectAuth()
+    dock.resetDock()
+    destination.resetDestination()
+    transfer.resetTransfer()
+    conflicts.resetConflicts()
 
+    setPrUrl(null)
+    setPrError(null)
+    setBranchWasCreated(false)
+    setScreen('connect')
+  }
+
+  async function confirmDisconnect() {
     await auth.disconnectAuth()
     dock.resetDock()
     destination.resetDestination()
@@ -368,12 +382,26 @@ export default function App() {
           </div>
 
           {auth.demo && screen !== 'connect' && (
-            <span
-              className="demo-badge"
-              style={{ marginLeft: 'auto' }}
+            <div
+              style={{
+                marginLeft: 'auto',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
             >
-              {t('app.demo')}
-            </span>
+              <span className="demo-badge">
+                {t('app.demo')}
+              </span>
+
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={handleExitDemo}
+              >
+                {t('app.exitDemo')}
+              </button>
+            </div>
           )}
 
           {!auth.demo && screen !== 'connect' && (
@@ -411,6 +439,7 @@ export default function App() {
       </div>
 
       <div className="app-content">
+        <div className="screen-enter" key={screen}>
         {screen === 'connect' && (
           <ScreenConnect
             onConnect={auth.handleConnect}
@@ -429,7 +458,11 @@ export default function App() {
             onAdd={dock.handleAdd}
             onAddZip={dock.handleAddZip}
             onRemove={dock.handleRemove}
-            onClear={dock.handleClearWithConfirm}
+            onRequestClear={dock.requestClear}
+            onConfirmClear={dock.confirmClear}
+            onCancelClear={dock.cancelClear}
+            clearConfirmOpen={dock.clearConfirmOpen}
+            clearConfirmMessage={dock.clearConfirmMessage}
             onContinue={goToDestination}
             overwriteNotice={dock.overwriteNotice}
             onDismissOverwriteNotice={
@@ -466,6 +499,8 @@ export default function App() {
             onChange={destination.updateDestination}
             onBack={() => setScreen('dock')}
             onContinue={goToPreview}
+            transferLimitError={transferLimitError}
+            onDismissTransferLimitError={() => setTransferLimitError(null)}
           />
         )}
 
@@ -521,6 +556,7 @@ export default function App() {
             branchWasCreated={branchWasCreated}
           />
         )}
+        </div>
       </div>
 
       <AppFooter
@@ -536,6 +572,16 @@ export default function App() {
       <HelpModal
         open={helpOpen}
         onClose={() => setHelpOpen(false)}
+      />
+
+      <ConfirmModal
+        open={disconnectConfirmOpen}
+        title={t('app.disconnect')}
+        message={t('app.disconnectConfirm')}
+        confirmLabel={t('common.confirm')}
+        danger
+        onConfirm={confirmDisconnect}
+        onClose={() => setDisconnectConfirmOpen(false)}
       />
     </div>
   )

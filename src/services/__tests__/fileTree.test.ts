@@ -14,6 +14,7 @@ import {
   checkTransferLimits,
   splitFilesIntoBatches,
   calculateBatchCount,
+  getTransferSplitNotice,
 } from '../fileTree'
 
 // Petit helper pour simuler un fichier tel que fourni par un <input type="file">,
@@ -428,6 +429,55 @@ describe('resolveRenamedPath', () => {
 
       const dockedFiles = filesToDocked(files)
       expect(calculateBatchCount(dockedFiles)).toBe(2)
+    })
+  })
+
+  describe('getTransferSplitNotice', () => {
+    it('should return null for files under the recommended limits', () => {
+      const files = Array.from({ length: 5 }, (_, i) =>
+        makeFile(`file${i}.txt`, 'x')
+      )
+      files.forEach(f => Object.defineProperty(f, 'size', { value: 1024 }))
+
+      expect(getTransferSplitNotice(filesToDocked(files))).toBeNull()
+    })
+
+    it('should return transferExceedsPushSize when total size exceeds the recommended commit size', () => {
+      const fileSize = 90 * 1024 * 1024 // 90 Mo
+      const numFiles = 15 // 15 * 90 Mo = 1,35 Go > 1 Go
+      const files = Array.from({ length: numFiles }, (_, i) =>
+        makeFile(`file${i}.bin`, 'x')
+      )
+      files.forEach(f => Object.defineProperty(f, 'size', { value: fileSize }))
+
+      const notice = getTransferSplitNotice(filesToDocked(files), 'en')
+      expect(notice).not.toBeNull()
+      expect(notice?.key).toBe('errors.transferExceedsPushSize')
+      expect(notice?.values?.limit).toBe('1.0 GB')
+    })
+
+    it('should return transferExceedsFileCount when file count exceeds the recommended limit', () => {
+      const files = Array.from({ length: MAX_RECOMMENDED_FILE_COUNT_PER_COMMIT + 1 }, (_, i) =>
+        makeFile(`file${i}.txt`, 'x')
+      )
+      files.forEach(f => Object.defineProperty(f, 'size', { value: 1024 }))
+
+      const notice = getTransferSplitNotice(filesToDocked(files), 'en')
+      expect(notice).not.toBeNull()
+      expect(notice?.key).toBe('errors.transferExceedsFileCount')
+      expect(notice?.values?.limit).toBe('1,000')
+    })
+
+    it('should prioritize commit size over file count when both are exceeded', () => {
+      const fileSize = 90 * 1024 * 1024
+      const numFiles = MAX_RECOMMENDED_FILE_COUNT_PER_COMMIT + 1
+      const files = Array.from({ length: numFiles }, (_, i) =>
+        makeFile(`file${i}.bin`, 'x')
+      )
+      files.forEach(f => Object.defineProperty(f, 'size', { value: fileSize }))
+
+      const notice = getTransferSplitNotice(filesToDocked(files))
+      expect(notice?.key).toBe('errors.transferExceedsPushSize')
     })
   })
 })

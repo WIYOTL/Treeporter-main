@@ -18,7 +18,7 @@ export function ScreenConnect({ onConnect, onDemo, onRetrySession, loading, erro
 
   return (
     <div>
-      <div className="app-mark" style={{ width: 44, height: 44, marginBottom: 14 }} />
+      <div className="app-mark" style={{ width: 48, height: 48, marginBottom: 16, boxShadow: '0 4px 24px rgba(240, 184, 74, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.04)' }} />
       <div className="h1">{t('connect.title')}</div>
       <p className="p-dim">{t('connect.intro')}</p>
 
@@ -51,6 +51,9 @@ export function ScreenConnect({ onConnect, onDemo, onRetrySession, loading, erro
         </div>
         <div className="field-hint" style={{ marginTop: 6 }}>
           {t('connect.fineGrainedInstructions')}
+        </div>
+        <div className="field-hint" style={{ marginTop: 6 }}>
+          {t('connect.fineGrainedLimitations')}
         </div>
       </div>
 
