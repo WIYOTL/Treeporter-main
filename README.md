@@ -2,6 +2,14 @@
 
 # Treeporter — Simple. Rapide. Treeporter.
 
+<p align="center">
+  <img src="https://img.shields.io/badge/version-2.1.1-blue" alt="Version 2.1.1" />
+  <img src="https://img.shields.io/badge/platform-Web%20%7C%20macOS%20%7C%20Windows-lightgrey" alt="Platforms" />
+  <img src="https://img.shields.io/badge/language-FR%20%7C%20EN-green" alt="Languages" />
+  <img src="https://img.shields.io/badge/PWA-Available-purple" alt="PWA" />
+  <img src="https://img.shields.io/github/stars/WIYOTL/Treeporter-main?style=social" alt="GitHub Stars" />
+</p>
+
 **Envoyez vos fichiers vers GitHub sans commandes Git complexes ni terminal.**
 
 Treeporter est une application web open source qui simplifie l'envoi de fichiers, de dossiers entiers et d'archives ZIP vers un dépôt GitHub, grâce à une interface simple et accessible.
