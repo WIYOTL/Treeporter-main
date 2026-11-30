@@ -11,6 +11,28 @@
 </p>
 
 
+## 📑 Table of Contents
+
+- [🚀 Try Treeporter](#-try-treeporter)
+- [🛠️ Need Help with GitHub?](#️-need-help-with-github)
+- [📥 Downloads](#-downloads)
+- [💬 Give Feedback](#-give-feedback)
+- [🚀 Treeporter Pro — Under Consideration](#-treeporter-pro--under-consideration)
+- [✨ Features](#-features)
+- [📸 Discover Treeporter](#-discover-treeporter)
+- [👨‍💻 Developer Guide](#-developer-guide)
+  - [Run Treeporter Locally](#1--run-treeporter-locally)
+  - [Deploy the PWA](#2-deploy-the-pwa)
+  - [Install on iPhone](#3-install-on-iphone)
+  - [Try Treeporter Without a GitHub Account](#4-try-treeporter-without-a-github-account)
+  - [GitHub Authentication](#5-github-authentication)
+- [🆕 What's New in V2.1.1](#-whats-new-in-v211)
+- [What's New in V2.1.0](#whats-new-in-v210)
+- [What's New in V2.0.0](#whats-new-in-v200)
+- [What's New in V1.0.0](#whats-new-in-v100)
+- [🛠️ GitHub Deployment Guide](#️-github-deployment-guide)
+- [🛠️ GitHub Diagnostic Service — €20](#️-github-diagnostic-service--20)
+
 **Upload your files to GitHub without complex Git commands or a terminal.**
 
 Treeporter is an open-source web app that simplifies
