@@ -10,6 +10,25 @@
   <img src="https://img.shields.io/github/stars/WIYOTL/Treeporter-main?style=social" alt="GitHub Stars" />
 </p>
 
+
+## 📚 Sommaire
+
+- [Présentation](#treeporter--simple-rapide-treeporter)
+- [Essayer Treeporter](#-essayez-treeporter)
+- [Diagnostic GitHub](#-besoin-daide-avec-github)
+- [Téléchargements](#-téléchargements)
+- [Avis et communauté](#-donner-son-avis-sur-treeporter)
+- [Fonctionnalités](#-fonctionnalités)
+- [Screenshots](#-découvrez-treeporter)
+- [Guide développeur](#1--pour-les-développeurs-lancer-treeporter-en-local)
+- [Déploiement PWA](#2-déployer-une-version-pwa-en-https)
+- [Installation iPhone](#3-installer-sur-lécran-daccueil-de-liphone)
+- [Mode démo](#4-essayer-treeporter-sans-compte-github)
+- [Connexion GitHub](#5-connexion-github-réelle)
+- [Changelog](#nouveautés-v211)
+- [Déploiement GitHub Pages](#déploiement-sur-github-pages-pour-tester-depuis-liphone)
+- [Diagnostic GitHub — 20 €](#-diagnostic-github--20-)
+
 **Envoyez vos fichiers vers GitHub sans commandes Git complexes ni terminal.**
 
 Treeporter est une application web open source qui simplifie l'envoi de fichiers, de dossiers entiers et d'archives ZIP vers un dépôt GitHub, grâce à une interface simple et accessible.
