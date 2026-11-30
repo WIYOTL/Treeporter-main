@@ -143,6 +143,22 @@ Treeporter remains open source. The features of this potential premium version h
 
 ------------ ------------------------------------------------------------------------------------------------
 
+
+## 🗺️ Roadmap
+
+### 🔮 Future Improvements
+- GitLab integration
+- Improved transfer history
+- Developer experience improvements
+- Bitbucket integration
+
+### 🚀 Long-Term Ideas
+- Treeporter Advance — a potential premium edition
+
+> This roadmap outlines possible future improvements. Their implementation and timeline are not guaranteed.
+
+——————————————————————————————————-
+
 ## 📸 Discover Treeporter
 
 Learn about the main steps using Treeporter.
