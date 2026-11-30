@@ -2,6 +2,15 @@
 
 # Treeporter — Simple. Fast. Treeporter.
 
+<p align="center">
+  <img src="https://img.shields.io/badge/version-2.1.1-blue" alt="Version 2.1.1" />
+  <img src="https://img.shields.io/badge/platform-Web%20%7C%20macOS%20%7C%20Windows-lightgrey" alt="Platforms" />
+  <img src="https://img.shields.io/badge/language-FR%20%7C%20EN-green" alt="Languages" />
+  <img src="https://img.shields.io/badge/PWA-Available-purple" alt="PWA" />
+  <img src="https://img.shields.io/github/stars/WIYOTL/Treeporter-main?style=social" alt="GitHub Stars" />
+</p>
+
+
 **Upload your files to GitHub without complex Git commands or a terminal.**
 
 Treeporter is an open-source web app that simplifies
