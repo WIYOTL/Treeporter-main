@@ -366,35 +366,77 @@ Treeporter détecte spécifiquement cette erreur et affiche un message d'aide su
 
 ## 📸 Captures d'écran
 
-Voici les principales étapes d'utilisation de Treeporter.
+Découvrez le parcours complet d'un transfert, de l'ouverture de l'application jusqu'à l'envoi des fichiers vers GitHub.
 
-### Écran d'accueil
+### 1. Découvrir Treeporter
 
-<img width="585" height="1266" alt="Écran d'accueil de Treeporter" src="https://github.com/user-attachments/assets/fde8f83a-d3c4-4bb9-a26d-9d18b60b08cd" />
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/fde8f83a-d3c4-4bb9-a26d-9d18b60b08cd"
+       alt="Écran d'accueil de Treeporter"
+       width="250" />
+  &nbsp;&nbsp;
+  <img src="https://github.com/user-attachments/assets/f7aa294a-5ecc-48e6-be96-6a587f7fbba7"
+       alt="Connexion GitHub et accès au mode démo"
+       width="250" />
+</p>
 
-### Connexion et mode démo
+<p align="center">
+  <em>Écran d'accueil · Connexion GitHub et mode démo</em>
+</p>
 
-<img width="585" height="1266" alt="Interface de connexion et accès au mode démo" src="https://github.com/user-attachments/assets/f7aa294a-5ecc-48e6-be96-6a587f7fbba7" />
+### 2. Préparer un transfert
 
-### Interface de transfert
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/2e4ccc8e-f45c-4b15-b254-b64dfe3fe643"
+       alt="Interface principale de transfert"
+       width="420" />
+</p>
 
-<img width="941" height="907" alt="Interface de transfert" src="https://github.com/user-attachments/assets/2e4ccc8e-f45c-4b15-b254-b64dfe3fe643" />
+<p align="center">
+  <em>Interface principale après connexion</em>
+</p>
 
-### Ajout de fichiers et de dossiers
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/025b6d5c-8986-422d-b47c-c84dc77c19b1"
+       alt="Ajout de fichiers, dossiers et archives ZIP"
+       width="420" />
+</p>
 
-<img width="932" height="892" alt="Ajout de fichiers et de dossiers" src="https://github.com/user-attachments/assets/025b6d5c-8986-422d-b47c-c84dc77c19b1" />
+<p align="center">
+  <em>Ajout de fichiers individuels, de dossiers ou d'archives ZIP</em>
+</p>
 
-### Choix du dépôt GitHub
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/35109af9-f629-4793-9e49-6a4abbd84bb3"
+       alt="Sélection du dépôt GitHub de destination"
+       width="420" />
+</p>
 
-<img width="915" height="927" alt="Choix du dépôt GitHub de destination" src="https://github.com/user-attachments/assets/35109af9-f629-4793-9e49-6a4abbd84bb3" />
+<p align="center">
+  <em>Sélection du dépôt GitHub de destination</em>
+</p>
 
-### Vérification du contenu
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/896fe340-7e2f-436c-aa2b-a67cff31e06e"
+       alt="Vérification des fichiers avant transfert"
+       width="420" />
+</p>
 
-<img width="951" height="607" alt="Vérification du contenu avant transfert" src="https://github.com/user-attachments/assets/896fe340-7e2f-436c-aa2b-a67cff31e06e" />
+<p align="center">
+  <em>Vérification du contenu avant le transfert</em>
+</p>
 
-### Résultat du transfert
+### 3. Finaliser le transfert
 
-<img width="952" height="887" alt="Résultat du transfert" src="https://github.com/user-attachments/assets/a3915ab9-2e44-487e-9f75-0332dae51ff9" />
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/a3915ab9-2e44-487e-9f75-0332dae51ff9"
+       alt="Résultat du transfert vers GitHub"
+       width="520" />
+</p>
+
+<p align="center">
+  <em>Résultat du transfert : les fichiers sont envoyés vers le dépôt GitHub sélectionné</em>
+</p>
 
 ---
 
