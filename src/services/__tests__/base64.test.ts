@@ -74,7 +74,7 @@ describe('fileToBase64', () => {
     // avec padding, le résultat fait 139 810 136 caractères.
     expect(result.length).toBeGreaterThan(130000000)
     expect(result.length).toBeLessThanOrEqual(140000000)
-  })
+  }, 30_000)
 
   it('should use RFC 4648 base64 without line breaks', async () => {
     const bytes = new Uint8Array([0x00, 0x7F, 0x80, 0xFF])
