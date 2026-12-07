@@ -291,6 +291,7 @@ select {
   position: relative;
   z-index: 1;
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 4px var(--content-pad-x) var(--content-pad-bottom);
   -webkit-overflow-scrolling: touch;
@@ -641,6 +642,8 @@ select {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: rgba(5, 6, 9, 0.82);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -650,6 +653,10 @@ select {
 .action-sheet {
   width: 100%;
   max-width: 560px;
+  max-height: calc(100dvh - var(--safe-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   background: linear-gradient(
     180deg,
     var(--surface) 0%,
@@ -716,7 +723,13 @@ select {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding:
+    max(20px, var(--safe-top))
+    max(20px, var(--safe-right))
+    max(20px, var(--safe-bottom))
+    max(20px, var(--safe-left));
   background: rgba(5, 6, 9, 0.82);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -732,6 +745,11 @@ select {
 .help-modal,
 .confirm-modal {
   width: min(100%, 500px);
+  max-height: calc(100dvh - 40px - var(--safe-top) - var(--safe-bottom));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 22px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
@@ -790,6 +808,7 @@ select {
   letter-spacing: -0.01em;
   margin: 0 0 8px;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .confirm-modal-message {
@@ -798,6 +817,7 @@ select {
   line-height: 1.6;
   color: var(--text-dim);
   margin: 0 0 24px;
+  overflow-wrap: anywhere;
 }
 
 .confirm-modal-actions {
@@ -808,6 +828,8 @@ select {
 
 .confirm-modal-actions .btn {
   width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .credits-modal-header {
@@ -1273,6 +1295,7 @@ a.btn {
    BANNERS
    ────────────────────────────────────── */
 .banner {
+  min-width: 0;
   border-radius: var(--radius-md);
   padding: 13px 15px;
   font-size: 13.5px;
@@ -1280,6 +1303,7 @@ a.btn {
   line-height: 1.55;
   display: flex;
   gap: 10px;
+  overflow-wrap: anywhere;
 }
 
 .banner-error {
@@ -2239,7 +2263,11 @@ a.btn {
   }
 
   .modal-backdrop {
-    padding: 8px;
+    padding:
+      max(8px, var(--safe-top))
+      max(8px, var(--safe-right))
+      max(8px, var(--safe-bottom))
+      max(8px, var(--safe-left));
   }
 
   .help-modal,
@@ -2247,7 +2275,7 @@ a.btn {
   .confirm-modal {
     padding: 16px;
     border-radius: var(--radius-md);
-    max-height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px - var(--safe-top) - var(--safe-bottom));
   }
 
   .app-footer-links {
@@ -2318,13 +2346,17 @@ a.btn {
 
   .modal-backdrop {
     align-items: flex-end;
-    padding: 8px;
+    padding:
+      max(8px, var(--safe-top))
+      max(8px, var(--safe-right))
+      max(8px, var(--safe-bottom))
+      max(8px, var(--safe-left));
   }
 
   .help-modal,
   .credits-modal,
   .confirm-modal {
-    max-height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px - var(--safe-top) - var(--safe-bottom));
     border-radius: var(--radius-md);
     padding: 16px;
     width: 100%;
@@ -2540,6 +2572,10 @@ a.btn {
 
   .app-footer-glow {
     display: none;
+  }
+
+  .modal-backdrop {
+    align-items: flex-start;
   }
 
   .app-footer-meta {

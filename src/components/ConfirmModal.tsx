@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useI18n } from '../i18n/I18nProvider'
 
 interface Props {
@@ -35,7 +36,7 @@ export function ConfirmModal({
 
   if (!open) return null
 
-  return (
+  const dialog = (
     <div
       className="modal-backdrop"
       role="presentation"
@@ -84,4 +85,6 @@ export function ConfirmModal({
       </div>
     </div>
   )
+
+  return typeof document === 'undefined' ? dialog : createPortal(dialog, document.body)
 }

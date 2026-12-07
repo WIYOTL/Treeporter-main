@@ -1,14 +1,14 @@
 # Changelog
 
-Ce fichier retrace l'évolution de Treeporter, de sa première version (V1) à la version actuelle (V2.1.1).
+Ce fichier retrace l'évolution de Treeporter, de sa première version (V1) à la version actuelle (V2.1.2).
 
 Les versions sont présentées dans l'ordre chronologique inverse (la plus récente en premier).
 
-Les informations proviennent des fichiers README.md (français) et README_EN.md (anglais) à la racine du projet. Aucun historique git (tags, commits) n'est disponible localement pour confirmer indépendamment ces notes de version.
+Les informations proviennent des fichiers README.md (français) et README_EN.md (anglais) à la racine du projet. Les dates de publication ont été fournies par le propriétaire du projet ; seuls V2.1.0 et V2.1.0-beta disposent actuellement d'un tag GitHub.
 
 ---
 
-## V2.1.1
+## V2.1.2 — 7 décembre 2026
 
 ### Fixed
 - **TreeView (i18n)** : les raisons d'exclusion affichaient la clé technique brute (ex. `file.exclude.env`) au lieu du texte traduit. Désormais localisées via `t()`.
@@ -21,10 +21,19 @@ Les informations proviennent des fichiers README.md (français) et README_EN.md 
 - **Google Analytics (CSP)** : le hash SHA-256 inline du script gtag était invalide, bloquant GA sous CSP avec erreurs console. Le script est désormais externalisé dans `public/gtag-init.js`, supprimant le besoin de hash inline.
 - **Branche temporaire (batching)** : la suppression de la branche temporaire `treeporter-temp-*` n'était garantie qu'en cas de succès du PATCH. En cas de conflit 409 ou d'erreur réseau, la branche fuyait sur le dépôt. Désormais encadrée dans un `try/finally` (suppression garantie).
 - **base64.test.ts** : suppression d'un bloc `describe('getMaxFileSize')` dupliqué.
-- **Retry en mode batching (HIGH)** : en cas d'échec partiel d'un transfert fractionné, le bouton « Réessayer » ne renvoyait que les fichiers en erreur, créant un commit avec le mauvais parent (écrasement potentiel du batch précédent). Désormais, en mode batching, le retry renvoie tous les fichiers (le blobCache évite le ré-upload).
+- **Retry après échec partiel (HIGH)** : le bouton « Réessayer » renvoie désormais tous les fichiers, en transfert simple comme fractionné. Un commit incomplet n'est jamais créé après l'échec d'un blob, et le blobCache évite de ré-uploader ceux déjà envoyés.
 - **DemoClient batching (MEDIUM)** : le client de démonstration ne simulait pas le fractionnement (>1000 fichiers ou >1 Go). Désormais, il découpe en batches et affiche la progression par batch comme le client GitHub réel.
 - **window.confirm natif** : les confirmations de déconnexion et de vidage du dock utilisaient `window.confirm()`, cassant l'expérience premium. Remplacées par un `ConfirmModal` glassmorphism avec icône, danger styling et animation.
 - **Erreur Fine-grained PAT** : l'erreur « Resource not accessible by personal access token » dispose désormais d'une détection spécifique avec un message d'aide détaillé (permissions, dépôts sélectionnés, approbation organisation, suggestion Classic PAT).
+- **Extraction ZIP** : traitement en flux avec limites préalables de taille compressée, de volume décompressé et de nombre d'entrées.
+- **État des conflits** : invalidation des résultats obsolètes après changement de dépôt, branche ou chemin cible ; les arbres Git tronqués sont refusés.
+- **Upload de fichiers volumineux** : création du corps JSON en Blob à partir de tranches Base64, sans assembler la charge complète en une chaîne.
+- **Imports ZIP simultanés** : le chargement reste actif tant qu'une extraction est en cours et les résultats antérieurs à une réinitialisation sont ignorés.
+- **Fine-grained PAT et ZIP** : le transfert est confirmé fonctionnel ; la documentation de limitation non résolue a été retirée.
+- **Responsive mobile (erreurs et confirmations)** : les confirmations sont rendues hors du conteneur qui masque le contenu, les boîtes de dialogue défilent si elles dépassent la hauteur visible, et les bannières d'erreur replient désormais les longues chaînes. La zone de contenu peut correctement se réduire dans le shell mobile.
+- **Mise à jour PWA avec transfert préparé** : une mise à jour n'interrompt plus une session contenant des fichiers non envoyés ; elle attend la réussite de l'envoi ou la remise à zéro de la zone de transfert.
+- **Extraction ZIP sur mobile** : la décompression est exécutée dans un Web Worker, avec arrêt du worker lors d'une réinitialisation ou du démontage de la zone de transfert. La limite totale décompressée est réduite à 128 Mio pour limiter la pression mémoire sur les appareils mobiles ; le test E2E vérifie l’extraction dans Chromium desktop et mobile.
+- **Dépendances et déploiement** : mise à niveau de l'outillage vulnérable, verrouillage des installations CI avec `npm ci`, ajout de l'audit des dépendances et exécution des tests E2E avant publication.
 
 ### Changed
 - **Système responsive** : refonte complète en breakpoints progressifs (360 / 420 / 600 / 900 / 1100px) avec variables CSS `--content-pad-x`/`--content-pad-bottom`, cibles tactiles agrandies (`hover: none` + `pointer: coarse`), mode paysage mobile compact, et safe-area renforcée (encoches latérales `--safe-left`/`--safe-right`).
@@ -47,12 +56,17 @@ Les informations proviennent des fichiers README.md (français) et README_EN.md 
 - Nouveaux tests : `getTransferSplitNotice` (fileTree), affichage de `fineGrainedLimitations` et de la bannière de fractionnement (localizedScreens), `TreeView`/`ActionSheet` FR+EN.
 - Nouvelles clés i18n (FR + EN) : `dock.dropHint`, `destination.repoCount.{one,other}`, `destination.branchSearch`, `destination.noBranchResults`, `destination.resetCommitMessage`, `destination.clearSearch`, `destination.readOnlyBadge`, `destination.newBranchBadge`, `destination.summaryRoot`.
 
-### Problème connu
-- Un transfert ZIP avec un PAT Fine-grained peut rencontrer l'erreur GitHub « Resource not accessible by personal access token ». La cause n'est pas identifiée et le problème n'est pas confirmé comme résolu. Tous les Fine-grained PAT ne sont pas nécessairement concernés. Cette erreur est désormais détectée spécifiquement et affiche un message d'aide détaillé suggérant de vérifier les permissions, les dépôts sélectionnés et l'approbation de l'organisation, ainsi que l'utilisation d'un PAT Classic en remplacement.
+---
+
+## V2.1.1 — 23 novembre 2026
+
+Les changements de cette version ne sont pas détaillés dans le présent changelog.
 
 ---
 
-## V2.1.0
+## V2.1.0 officiel — 29 octobre 2026
+
+**V2.1.0-beta macOS : 10 octobre 2026.**
 
 ### Ajout
 - Internationalisation complète : interface disponible en français et en anglais, avec un sélecteur de langue FR/EN.
@@ -63,12 +77,9 @@ Les informations proviennent des fichiers README.md (français) et README_EN.md 
 - Messages dédiés pour les erreurs HTTP 409, 422 et 5xx : messages explicites avec actions adaptées, sans affirmer de modification de dépôt non démontrée.
 - Messages d'erreur de transfert et de vérification des conflits améliorés : messages plus clairs avec indication des actions concrètes ; aucune résolution automatique n'est promise.
 
-### Problème connu
-- Un transfert ZIP avec un PAT Fine-grained peut rencontrer l'erreur GitHub « Resource not accessible by personal access token ». La cause n'est pas identifiée et le problème n'est pas confirmé comme résolu. Tous les Fine-grained PAT ne sont pas nécessairement concernés. Utiliser un PAT Classic ou un PAT Fine-grained avec la permission `Contents: Read and Write` permet de contourner ce problème.
-
 ---
 
-## V2.0.0
+## V2.0.0 — 30 septembre 2026
 
 ### Added
 - Support des archives .zip : troisième option dans « + Ajouter », extrait l'arborescence complète d'une archive (via `fflate`, 8 Ko).
@@ -83,7 +94,7 @@ Les informations proviennent des fichiers README.md (français) et README_EN.md 
 
 ---
 
-## V1.2.1
+## V1.2.1 — 11 septembre 2026
 
 *Documenté uniquement dans README_EN.md (anglais). Aucune section correspondante n'est présente dans README.md (français) : une section V1.2.1 y avait été ajoutée mais contenait un doublon exact de V1.2 et a été retirée._
 
@@ -97,9 +108,9 @@ Les informations proviennent des fichiers README.md (français) et README_EN.md 
 
 ---
 
-## V1.2
+## V1.2 — 30 août 2026
 
-*L'attribution des fonctionnalités à cette version diffère entre les deux langues, et l'historique exact ne peut pas être déterminé faute d'historique git :_
+*L'attribution des fonctionnalités à cette version diffère entre les deux langues ; les sources ne permettent pas d'établir une attribution définitive :_
 
 - **Dans README.md (français)** : V1.2 documente la persistance du token (`localStorage` + IndexedDB), le badge de type de token, la vérification des droits d'écriture et le diagnostic 401 pour les tokens fine-grained.
 - **Dans README_EN.md (anglais)** : V1.2 documente la détection de conflits, la normalisation des noms de fichiers accentués, les messages d'erreur plus clairs, la confirmation avant suppression/déconnexion, et le repérage des fichiers volumineux.
@@ -123,9 +134,9 @@ Cette incohérence entre les deux READMEs est signalée telle quelle ; aucune de
 
 ---
 
-## V1.1
+## V1.1 — 20 août 2026
 
-*L'attribution des fonctionnalités à cette version diffère entre les deux langues, et l'historique exact ne peut pas être déterminé faute d'historique git :_
+*L'attribution des fonctionnalités à cette version diffère entre les deux langues ; les sources ne permettent pas d'établir une attribution définitive :_
 
 - **Dans README.md (français)** : V1.1 documente la détection de conflits, la normalisation des noms de fichiers accentués, les messages d'erreur plus clairs, la confirmation avant suppression/déconnexion, et le repérage des fichiers volumineux.
 - **Dans README_EN.md (anglais)** : V1.1 documente uniquement des corrections de bugs de la V1.0.0.
@@ -146,7 +157,7 @@ Cette incohérence entre les deux READMEs est signalée telle quelle ; aucune de
 
 ---
 
-## V1.0.0
+## V1.0.0 — 15 août 2026
 
 Documenté dans README.md (français) et README_EN.md (anglais).
 
@@ -164,13 +175,13 @@ Les versions potentielles entre V1.0.0 et V2.0.0 (par exemple V1.3, V1.4, V1.5, 
 
 ## Sources utilisées
 
-- `README.md` (français) : sections « Nouveautés V2.1.1 », « Nouveautés V2.1.0 », « Nouveautés V2.0.0 », « Nouveautés V1.2.1 », « Nouveautés V1.2 », « Nouveautés V1.1 », « Nouveautés V1.0.0 ».
-- `README_EN.md` (anglais) : sections « What's New in V2.1.1 », « What's New in V2.1.0 », « What's New in V2.0.0 », « What's New in V1.2.1 », « What's New in V1.2 », « What's New in V1.1 », « What's New in V1.0.0 ».
-- `package.json` : numéro de version actuel (2.1.1).
-- Code source (`src/services/github.ts`, `src/services/tokenType.ts`, `src/i18n/messages/fr.ts`, `src/i18n/messages/en.ts`, `src/components/LanguageSwitcher.tsx`) : confirmation de l'implémentation des fonctionnalités documentées pour V2.1.1.
+- `README.md` et `README_EN.md` : versions et fonctionnalités actuellement documentées.
+- Dates de publication des versions : informations fournies par le propriétaire du projet.
+- `package.json` : numéro de version actuel (2.1.2).
+- Code source : fonctionnalités et corrections présentes dans l'application.
 
 ## Limitations
 
-- Aucun historique git (tags, commits) n'est disponible localement pour le dossier de travail courant ; les dates de publication ne sont donc pas indiquées.
+- Les dates de publication des versions autres que V2.1.0 et V2.1.0-beta ne sont pas corroborées par un tag GitHub.
 - Les incohérences entre README.md et README_EN.md (attribution des fonctionnalités aux versions V1.1, V1.2 et V1.2.1 ; absence de V1.2.1 dans la version française) sont signalées telles quelles.
 - Aucune fonctionnalité, date ou numéro de version n'a été inventé.

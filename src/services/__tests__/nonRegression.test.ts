@@ -3,7 +3,7 @@ import { DemoClient } from '../../services/demo'
 import { filesToDocked, getTransferSplitNotice, getTransferLimitError } from '../../services/fileTree'
 import { GitHubClient } from '../../services/github'
 
-describe('V2.1.1 non-regression: full demo flow', () => {
+describe('V2.1.2 non-regression: full demo flow', () => {
   it('completes the full demo flow (connect, repos, branches, conflicts, transfer, PR)', async () => {
     const client = new DemoClient()
 
@@ -53,7 +53,7 @@ describe('V2.1.1 non-regression: full demo flow', () => {
 
   it('blobCache is cleared after a successful commit (non-regression: memory bounded)', async () => {
     const gh = new GitHubClient('ghp_test')
-    // clearBlobCache is a public method added in V2.1.1
+    // clearBlobCache keeps upload memory bounded after repeated transfers.
     expect(typeof (gh as any).clearBlobCache).toBe('function')
     ;(gh as any).clearBlobCache()
   })

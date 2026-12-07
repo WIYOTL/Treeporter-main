@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DockedFile } from '../types'
 import { filesToDocked, mergeDocked } from '../services/fileTree'
 import { zipToDocked } from '../services/zip'
@@ -10,11 +10,22 @@ import { useI18n } from '../i18n/I18nProvider'
 // (V2.0.0) sans changer le comportement.
 export function useDock() {
   const { t, formatNumber } = useI18n()
+  const zipEpoch = useRef(0)
+  const activeZipExtractions = useRef(0)
+  const zipAbortControllers = useRef(new Set<AbortController>())
   const [files, setFiles] = useState<DockedFile[]>([])
   const [overwriteNotice, setOverwriteNotice] = useState<string[] | null>(null)
   const [zipLoading, setZipLoading] = useState(false)
   const [zipError, setZipError] = useState<MessageDescriptor | null>(null)
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false)
+
+  useEffect(() => () => {
+    zipEpoch.current += 1
+    for (const controller of zipAbortControllers.current) {
+      controller.abort()
+    }
+    zipAbortControllers.current.clear()
+  }, [])
 
   function mergeAndNotify(added: DockedFile[]) {
     setFiles((prev) => {
@@ -29,15 +40,25 @@ export function useDock() {
   }
 
   async function handleAddZip(zipFile: File) {
+    const currentEpoch = zipEpoch.current
+    const controller = new AbortController()
+    zipAbortControllers.current.add(controller)
+    activeZipExtractions.current += 1
     setZipLoading(true)
     setZipError(null)
     try {
-      const extracted = await zipToDocked(zipFile)
-      mergeAndNotify(extracted)
+      const extracted = await zipToDocked(zipFile, controller.signal)
+      if (currentEpoch === zipEpoch.current) mergeAndNotify(extracted)
     } catch (err) {
-      setZipError(messageFromError(err, 'errors.zipRead'))
+      if (currentEpoch === zipEpoch.current && !controller.signal.aborted) {
+        setZipError(messageFromError(err, 'errors.zipRead'))
+      }
     } finally {
-      setZipLoading(false)
+      zipAbortControllers.current.delete(controller)
+      if (currentEpoch === zipEpoch.current) {
+        activeZipExtractions.current -= 1
+        setZipLoading(activeZipExtractions.current > 0)
+      }
     }
   }
 
@@ -73,6 +94,12 @@ export function useDock() {
   }
 
   function resetDock() {
+    zipEpoch.current += 1
+    for (const controller of zipAbortControllers.current) {
+      controller.abort()
+    }
+    zipAbortControllers.current.clear()
+    activeZipExtractions.current = 0
     setFiles([])
     setOverwriteNotice(null)
     setZipLoading(false)

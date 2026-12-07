@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.1.1-blue" alt="Version 2.1.1" />
+  <img src="https://img.shields.io/badge/version-2.1.2-blue" alt="Version 2.1.2" />
   <img src="https://img.shields.io/badge/platform-Web%20%7C%20PWA-lightgrey" alt="Plateformes : Web et PWA" />
   <img src="https://img.shields.io/badge/language-FR%20%7C%20EN-green" alt="Langues : français et anglais" />
   <img src="https://img.shields.io/badge/PWA-Available-purple" alt="PWA disponible" />
@@ -101,6 +101,8 @@ Pour effectuer de véritables transferts, connecte ton compte GitHub à l'aide d
 - Conservation de l'arborescence des dossiers.
 - Glisser-déposer de fichiers, dossiers et archives ZIP.
 - Aperçu du contenu sélectionné avant le transfert.
+
+Les archives ZIP sont limitées à 250 Mio compressés, 128 Mio décompressés et 10 000 entrées.
 
 ### 🔀 Gestion des conflits
 
@@ -347,23 +349,6 @@ Un `403` ou un `404` sur une opération de dépôt ne prouve pas nécessairement
 
 Le dépôt peut être inaccessible, une permission peut manquer ou une autorisation SSO peut être nécessaire pour une organisation. Les diagnostics détaillés dépendent des informations que GitHub rend disponibles au navigateur.
 
-### Problème connu : transfert ZIP avec un Fine-grained PAT
-
-Un transfert ZIP avec un Fine-grained PAT peut rencontrer l'erreur GitHub :
-
-`Resource not accessible by personal access token`
-
-La cause n'est pas identifiée et le problème n'est pas confirmé comme résolu. Tous les Fine-grained PAT ne sont pas nécessairement concernés.
-
-Treeporter détecte spécifiquement cette erreur et affiche un message d'aide suggérant notamment de vérifier :
-
-- Les permissions du token.
-- Les dépôts sélectionnés.
-- L'approbation éventuelle de l'organisation.
-- L'utilisation d'un PAT Classic comme solution de contournement.
-
-Cette solution de contournement ne constitue pas une garantie de résolution.
-
 ---
 
 ## 📸 Captures d'écran
@@ -473,12 +458,12 @@ Tu souhaites lancer Treeporter en local, exécuter les tests ou contribuer au pr
 
 ### Prérequis
 
-- Node.js 18 ou version ultérieure.
+- Node.js 22.12 ou version ultérieure.
 - npm (fourni avec Node.js).
 - Git pour cloner le dépôt.
 - Un ordinateur sous macOS, Windows ou Linux.
 
-Le workflow de déploiement GitHub Actions utilise Node.js 20.
+Le workflow de déploiement GitHub Actions utilise Node.js 22.
 
 ### 1. Récupérer le projet
 
@@ -606,15 +591,20 @@ Le déploiement peut être suivi depuis l'onglet **Actions** du dépôt.
 
 Cette section présente les principales évolutions de Treeporter. Pour le détail technique des modifications, consulte le fichier [CHANGELOG.md](https://github.com/WIYOTL/Treeporter-main/blob/main/CHANGELOG.md).
 
-### V2.1.1 — Version actuelle documentée
+### V2.1.2 — Version actuelle
 
+- Extraction ZIP en flux avec des limites de taille, de décompression et de nombre d'entrées.
+- Invalidation correcte des conflits lors d'un changement de destination et refus des arborescences Git tronquées.
+- Envoi des fichiers en Base64 sans matérialiser une chaîne JSON/Base64 complète en mémoire.
+- Indicateur d'extraction ZIP fiable lors d'importations simultanées et après réinitialisation.
+- Prise en charge confirmée des transferts ZIP avec les Fine-grained PAT.
 - Corrections de bugs affectant notamment l'interface, les transferts fractionnés et le mode démo.
 - Amélioration de l'interface et de l'expérience utilisateur.
 - Refonte visuelle Dark Neon et améliorations responsive.
 - Améliorations de l'accessibilité et des interactions.
-- Détection dédiée de certaines erreurs liées aux Fine-grained PAT.
+- Détection dédiée des permissions liées aux Fine-grained PAT.
 - Mise à jour de la documentation et du changelog.
-- Validation annoncée de 194 tests sur 194.
+- Validation de 197 tests sur 197.
 
 ### V2.1.0
 

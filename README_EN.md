@@ -5,7 +5,7 @@
 
 Push your files to GitHub without complex Git commands or terminal operations.
 
-![Version](https://img.shields.io/badge/version-2.1.1-blue)
+![Version](https://img.shields.io/badge/version-2.1.2-blue)
 ![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20PWA-green)
 ![Languages](https://img.shields.io/badge/languages-French%20%7C%20English-orange)
 
@@ -86,6 +86,8 @@ To perform actual transfers, connect your GitHub account using a Personal Access
 - Preserve folder hierarchy.
 - Drag and drop files, folders, and ZIP archives.
 - Preview selected content before transfer.
+
+ZIP archives are limited to 250 MiB compressed, 128 MiB extracted, and 10,000 entries.
 
 ### 🔀 Conflict Management
 
@@ -329,23 +331,6 @@ The repository may be inaccessible, a permission may be missing, or SSO authoriz
 
 Detailed diagnostics depend on the information GitHub makes available to the browser.
 
-### Known Issue: ZIP Transfer with a Fine-grained PAT
-
-A ZIP transfer using a Fine-grained PAT may encounter the following GitHub error:
-
-`Resource not accessible by personal access token`
-
-The cause has not been identified, and the issue has not been confirmed as resolved. Not all Fine-grained PATs are necessarily affected.
-
-Treeporter specifically detects this error and displays a help message suggesting that you check:
-
-- Token permissions.
-- Selected repositories.
-- Organization approval, if applicable.
-- Using a Classic PAT as a workaround.
-
-This workaround is not guaranteed to resolve the issue.
-
 ---
 
 ## 📸 Screenshots
@@ -401,12 +386,12 @@ Want to run Treeporter locally, execute tests, or contribute to the project?
 
 ### Prerequisites
 
-- Node.js 18 or later.
+- Node.js 22.12 or later.
 - npm (included with Node.js).
 - Git to clone the repository.
 - A computer running macOS, Windows, or Linux.
 
-The GitHub Actions deployment workflow uses Node.js 20.
+The GitHub Actions deployment workflow uses Node.js 22.
 
 ### 1. Retrieve the Project
 
@@ -540,15 +525,20 @@ This section presents the main changes to Treeporter.
 
 For technical details, see the `CHANGELOG.md` file.
 
-### V2.1.1 — Current Documented Version
+### V2.1.2 — Current Version
 
+- Streaming ZIP extraction with compressed-size, extracted-size, and entry-count limits.
+- Correct conflict invalidation after destination changes and rejection of truncated Git trees.
+- Base64 uploads without assembling the complete JSON/Base64 payload in memory.
+- Accurate ZIP extraction status during concurrent imports and after reset.
+- ZIP transfers with Fine-grained PATs are confirmed to work.
 - Bug fixes affecting the interface, split transfers, and Demo Mode.
 - Improved interface and user experience.
 - Dark Neon visual redesign and responsive improvements.
 - Improved accessibility and interactions.
-- Dedicated detection of certain errors related to Fine-grained PATs.
+- Dedicated diagnostics for Fine-grained PAT permissions.
 - Documentation and changelog updated.
-- 194 out of 194 tests validated.
+- 197 out of 197 tests validated.
 
 ### V2.1.0
 

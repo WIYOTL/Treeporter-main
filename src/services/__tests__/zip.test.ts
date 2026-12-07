@@ -1,13 +1,59 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { zipSync } from 'fflate'
 import { zipToDocked } from '../zip'
+import type { ZipWorkerResponse } from '../zipExtraction'
 
 function archiveFile(name: string, bytes: Uint8Array): File {
   return {
     name,
-    arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    size: bytes.byteLength,
+    slice(start = 0, end = bytes.byteLength) {
+      const chunk = bytes.subarray(start, end)
+      return {
+        arrayBuffer: async () => chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength),
+      } as Blob
+    },
   } as File
 }
+
+describe('zip worker', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('uses a worker and terminates it after extraction', async () => {
+    const extractedFile = new File(['worker'], 'file.txt')
+    let responseListener: ((event: MessageEvent<ZipWorkerResponse>) => void) | null = null
+    let terminated = false
+
+    class MockWorker {
+      constructor(_url: URL, _options: WorkerOptions) {}
+
+      addEventListener(type: string, listener: (event: MessageEvent<ZipWorkerResponse>) => void) {
+        if (type === 'message') responseListener = listener
+      }
+
+      postMessage(_file: File) {
+        queueMicrotask(() => responseListener?.({
+          data: {
+            type: 'success',
+            entries: [{ path: 'folder/file.txt', file: extractedFile }],
+          },
+        } as MessageEvent<ZipWorkerResponse>))
+      }
+
+      terminate() {
+        terminated = true
+      }
+    }
+
+    vi.stubGlobal('Worker', MockWorker)
+    const result = await zipToDocked(archiveFile('worker.zip', zipSync({ 'file.txt': new Uint8Array([1]) })))
+
+    expect(result.map((file) => file.relativePath)).toEqual(['folder/file.txt'])
+    expect(terminated).toBe(true)
+  })
+})
 
 describe('zip error messages', () => {
   it('returns a localized descriptor for an unreadable archive without rewriting its filename', async () => {
@@ -20,6 +66,35 @@ describe('zip error messages', () => {
     const emptyArchive = zipSync({})
     await expect(zipToDocked(archiveFile('empty.zip', emptyArchive))).rejects.toMatchObject({
       userMessage: { key: 'dock.zipEmpty', values: { filename: 'empty.zip' } },
+    })
+  })
+
+  it('rejects archives over the compressed-size limit before reading them', async () => {
+    const file = archiveFile('oversized.zip', new Uint8Array(22))
+    Object.defineProperty(file, 'size', { value: 250 * 1024 * 1024 + 1 })
+
+    await expect(zipToDocked(file)).rejects.toMatchObject({
+      userMessage: { key: 'dock.zipLimitExceeded' },
+    })
+  })
+
+  it('rejects entries whose declared extracted size exceeds the limit', async () => {
+    const archive = zipSync({ 'large.bin': new Uint8Array([1]) })
+    new DataView(archive.buffer, archive.byteOffset, archive.byteLength)
+      .setUint32(22, 250 * 1024 * 1024 + 1, true)
+
+    await expect(zipToDocked(archiveFile('expanded.zip', archive))).rejects.toMatchObject({
+      userMessage: { key: 'dock.zipLimitExceeded' },
+    })
+  })
+
+  it('rejects archives with more than 10,000 entries', async () => {
+    const archive = zipSync(Object.fromEntries(
+      Array.from({ length: 10_001 }, (_, index) => [`file-${index}.txt`, new Uint8Array(0)])
+    ))
+
+    await expect(zipToDocked(archiveFile('many-files.zip', archive))).rejects.toMatchObject({
+      userMessage: { key: 'dock.zipLimitExceeded' },
     })
   })
 })

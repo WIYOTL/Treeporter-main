@@ -14,6 +14,7 @@ import {
 } from './services/history'
 import type { HistoryEntry } from './services/history'
 import { getTargetPathError, checkTransferLimits, getTransferLimitError } from './services/fileTree'
+import { canSafelyApplyPwaUpdate } from './services/pwaUpdate'
 
 import { useAuth } from './hooks/useAuth'
 import { useDock } from './hooks/useDock'
@@ -95,6 +96,12 @@ export default function App() {
 
   const transfer = useTransfer(auth.providerRef)
   const pwaUpdate = usePwaUpdate()
+  const canSafelyApplyUpdate = canSafelyApplyPwaUpdate({
+    screen,
+    hasFiles: dock.files.length > 0,
+    transferSucceeded: transfer.result !== null,
+    isBusy: auth.sessionLoading || auth.connectLoading || prLoading || dock.zipLoading,
+  })
 
   useEffect(() => {
     if (!creditsOpen && !helpOpen) {
@@ -118,16 +125,13 @@ export default function App() {
   }, [creditsOpen, helpOpen])
 
   useEffect(() => {
-    if (
-      pwaUpdate.updateReady &&
-      screen !== 'sending'
-    ) {
+    if (pwaUpdate.updateReady && canSafelyApplyUpdate) {
       pwaUpdate.applyUpdateNow()
     }
   }, [
     pwaUpdate.updateReady,
     pwaUpdate.applyUpdateNow,
-    screen,
+    canSafelyApplyUpdate,
   ])
 
   async function goToDestination() {
@@ -439,6 +443,13 @@ export default function App() {
       </div>
 
       <div className="app-content">
+        {pwaUpdate.updateReady &&
+          screen !== 'sending' &&
+          !canSafelyApplyUpdate && (
+            <div className="banner banner-info" role="status">
+              {t('app.updateWaiting')}
+            </div>
+          )}
         <div className="screen-enter" key={screen}>
         {screen === 'connect' && (
           <ScreenConnect

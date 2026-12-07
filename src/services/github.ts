@@ -1,7 +1,7 @@
 import type { RepoRef, BranchRef, DockedFile, UploadItem, UploadStep, SendResult } from '../types'
 import type { GitProvider, CommitPlan, CommitCallbacks, PullRequestResult } from './gitProvider'
 import { GitDockError } from './gitProvider'
-import { fileToBase64 } from './base64'
+import { fileToBase64JsonBlob } from './base64'
 import { joinTargetPath, splitFilesIntoBatches, MAX_RECOMMENDED_COMMIT_SIZE_BYTES, MAX_RECOMMENDED_FILE_COUNT_PER_COMMIT } from './fileTree'
 import { messageFromError } from '../i18n/message'
 import type { MessageDescriptor } from '../i18n/message'
@@ -115,9 +115,7 @@ function deriveErrorMessage(
       }
     }
 
-    // Fallback : détection spécifique de l'erreur "Resource not accessible by personal access token"
-    // qui survient avec les Fine-grained PAT sur certains dépôts publics, quand GitHub
-    // ne fournit pas de headers x-accepted-github-permissions.
+    // GitHub may return this generic token-access denial without an accepted-permissions header.
     if (safeBodyMessage && /resource not accessible by personal access token/i.test(safeBodyMessage)) {
       return { key: 'errors.resourceNotAccessible', detail: safeBodyMessage }
     }
@@ -265,7 +263,7 @@ async function gh<T>(token: string, path: string, init?: RequestInit): Promise<T
 function uploadBlobWithProgress<T>(
   token: string,
   path: string,
-  bodyObj: unknown,
+  body: XMLHttpRequestBodyInit,
   onProgress?: (loadedBytes: number, totalBytes: number) => void
 ): Promise<T> {
   const cleanToken = token.trim()
@@ -322,7 +320,7 @@ function uploadBlobWithProgress<T>(
       }
     }
 
-    xhr.send(JSON.stringify(bodyObj))
+    xhr.send(body)
   })
 }
 
@@ -406,6 +404,11 @@ export class GitHubClient implements GitProvider {
       this.token,
       `/repos/${repo.fullName}/git/trees/${ref.object.sha}?recursive=1`
     )
+    if (tree.truncated) {
+      throw new GitDockError('Conflict tree is truncated', undefined, undefined, {
+        key: 'errors.conflictTreeTruncated',
+      })
+    }
     return new Set(tree.tree.filter((e) => e.type === 'blob').map((e) => e.path))
   }
   async createPullRequest(repo: RepoRef, branch: BranchRef, title: string): Promise<PullRequestResult> {
@@ -464,13 +467,13 @@ export class GitHubClient implements GitProvider {
       // Traiter chaque fichier dans un bloc pour limiter la portée des variables mémoire
       try {
         // Ne pas utiliser const pour permettre la libération explicite
-        let content: string | null = await fileToBase64(docked.file)
+        let body: Blob | null = await fileToBase64JsonBlob(docked.file)
         try {
           let lastEmit = 0
           const blob = await uploadBlobWithProgress<{ sha: string }>(
             this.token,
             `/repos/${plan.repo.fullName}/git/blobs`,
-            { content, encoding: 'base64' },
+            body,
             (loadedBytes, totalBytes) => {
               const now = Date.now()
               if (now - lastEmit < 100 && loadedBytes < totalBytes) return
@@ -483,9 +486,7 @@ export class GitHubClient implements GitProvider {
           item.status = 'done'
           item.bytesSent = docked.size
         } finally {
-          // Libérer explicitement la référence à content pour permettre le garbage collection
-          // La string Base64 peut occuper ~133% de la taille du fichier
-          content = null
+          body = null
         }
       } catch (err) {
         item.status = 'error'

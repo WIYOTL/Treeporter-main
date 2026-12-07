@@ -29,7 +29,7 @@ function jsonResponse(body: unknown, status = 200, responseHeaders: Record<strin
 }
 
 function installMockXhr(responseStatus: number, responseBody: unknown, responseHeaders: Record<string, string> = {}) {
-  const requests: Array<{ method: string; url: string; headers: Record<string, string>; body: string }> = []
+  const requests: Array<{ method: string; url: string; headers: Record<string, string>; body: XMLHttpRequestBodyInit | null }> = []
   class MockXHR {
     upload = {} as XMLHttpRequestUpload
     status = responseStatus
@@ -56,7 +56,7 @@ function installMockXhr(responseStatus: number, responseBody: unknown, responseH
       return matchingName ? responseHeaders[matchingName] : null
     }
 
-    send(body: string) {
+    send(body: XMLHttpRequestBodyInit | null) {
       requests.push({ method: this.method, url: this.url, headers: this.headers, body })
       this.onload?.()
     }
@@ -449,6 +449,18 @@ describe('GitHubClient conflict checks and pull requests', () => {
       .resolves.toEqual(new Set(['folder/file.txt']))
   })
 
+  it('rejects a truncated GitHub tree instead of reporting incomplete conflict results', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ object: { sha: 'tree-sha' } }))
+      .mockResolvedValueOnce(jsonResponse({
+        truncated: true,
+        tree: [{ path: 'folder/file.txt', type: 'blob' }],
+      }))
+
+    await expect(new GitHubClient(FINE_GRAINED_TEST_TOKEN).listExistingPaths(repo, { name: 'main', isNew: false }))
+      .rejects.toMatchObject({ userMessage: { key: 'errors.conflictTreeTruncated' } })
+  })
+
   it('does not treat a 404 for an existing branch as a successful empty conflict scan', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'Not Found' }, 404))
 
@@ -602,7 +614,7 @@ describe('GitHubClient existing-branch transfer', () => {
     const xhrRequests = installMockXhr(201, { sha: 'new-blob-sha' })
 
     const repo = { owner: 'test-owner', name: 'test-repo', fullName: 'test-owner/test-repo', defaultBranch: 'main' }
-    const file = { arrayBuffer: async () => Uint8Array.from([65]).buffer } as File
+    const file = new File(['A'], 'hello.txt')
     const onSteps = vi.fn()
     const onItems = vi.fn()
     const result = await new GitHubClient(FINE_GRAINED_TEST_TOKEN).commit({
@@ -626,6 +638,8 @@ describe('GitHubClient existing-branch transfer', () => {
     expect(xhrRequests[0].method).toBe('POST')
     expect(new URL(xhrRequests[0].url).pathname).toBe('/repos/test-owner/test-repo/git/blobs')
     expect(xhrRequests[0].headers.Authorization).toBe(`Bearer ${FINE_GRAINED_TEST_TOKEN}`)
+    expect(xhrRequests[0].body).toBeInstanceOf(Blob)
+    expect(await (xhrRequests[0].body as Blob).text()).toBe('{"content":"QQ==","encoding":"base64"}')
     expect(fetchMock).toHaveBeenCalledTimes(6)
     expect(fetchMock.mock.calls.map(([url, init]) => [new URL(url as string).pathname, init?.method ?? 'GET'])).toEqual([
       ['/repos/test-owner/test-repo/git/ref/heads/main', 'GET'],
@@ -653,7 +667,7 @@ describe('GitHubClient existing-branch transfer', () => {
     const xhrRequests = installMockXhr(201, { sha: 'new-blob-sha' })
 
     const repo = { owner: 'test-owner', name: 'test-repo', fullName: 'test-owner/test-repo', defaultBranch: 'main' }
-    const file = { arrayBuffer: async () => Uint8Array.from([65]).buffer } as File
+    const file = new File(['A'], 'hello.txt')
 
     const error = await new GitHubClient(FINE_GRAINED_TEST_TOKEN).commit({
       repo,
@@ -679,7 +693,7 @@ describe('GitHubClient existing-branch transfer', () => {
     const manyFiles = Array.from({ length: 1001 }, (_, i) => ({
       id: `file-${i}`,
       relativePath: `file-${i}.txt`,
-      file: { arrayBuffer: async () => Uint8Array.from([65]).buffer } as File,
+      file: new File(['A'], `file-${i}.txt`),
       size: 1,
       excluded: false,
     }))
@@ -744,7 +758,7 @@ describe('GitHubClient existing-branch transfer', () => {
     const xhrRequests = installMockXhr(201, { sha: 'new-blob-sha' })
 
     const repo = { owner: 'test-owner', name: 'test-repo', fullName: 'test-owner/test-repo', defaultBranch: 'main' }
-    const file = { arrayBuffer: async () => Uint8Array.from([65]).buffer } as File
+    const file = new File(['A'], 'hello.txt')
 
     const result = await new GitHubClient(FINE_GRAINED_TEST_TOKEN).commit({
       repo,
@@ -778,7 +792,7 @@ describe('GitHubClient existing-branch transfer', () => {
       'x-accepted-github-permissions': 'contents=write',
     })
     const repo = { owner: 'test-owner', name: 'test-repo', fullName: 'test-owner/test-repo', defaultBranch: 'main' }
-    const file = { arrayBuffer: async () => Uint8Array.from([65]).buffer } as File
+    const file = new File(['A'], 'hello.txt')
     const onItems = vi.fn()
 
     await expect(new GitHubClient(FINE_GRAINED_TEST_TOKEN).commit({

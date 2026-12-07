@@ -1,5 +1,31 @@
-import { describe, it, expect } from 'vitest'
-import { fileToBase64, getMaxFileSize } from '../base64'
+import { describe, it, expect, vi } from 'vitest'
+import { fileToBase64, fileToBase64JsonBlob, getMaxFileSize } from '../base64'
+
+describe('fileToBase64JsonBlob', () => {
+  it('creates a JSON request body from chunked file reads', async () => {
+    const file = {
+      size: 3,
+      slice: vi.fn(() => new Blob(['abc'])),
+      arrayBuffer: vi.fn(),
+    } as unknown as File
+
+    const body = await fileToBase64JsonBlob(file)
+
+    expect(body.type).toBe('application/json')
+    expect(await body.text()).toBe('{"content":"YWJj","encoding":"base64"}')
+    expect(file.slice).toHaveBeenCalledWith(0, 3)
+    expect(file.arrayBuffer).not.toHaveBeenCalled()
+  })
+
+  it('joins independently encoded chunks without adding padding between them', async () => {
+    const file = new File([new Uint8Array(768 * 1024 + 1)], 'multi-chunk.bin')
+    const expectedContent = await fileToBase64(file)
+
+    const body = await fileToBase64JsonBlob(file)
+
+    expect(await body.text()).toBe(`{"content":"${expectedContent}","encoding":"base64"}`)
+  })
+})
 
 describe('fileToBase64', () => {
   it('should encode a small text file correctly', async () => {
@@ -63,11 +89,8 @@ describe('fileToBase64', () => {
 
 // ===== Tests de frontières de chunks =====
 //
-// Le constant CHUNK_SIZE vaut 64 * 1024 = 65536 octets. Comme 65536 n'est pas
-// divisible par 3, les derniers octets d'un chunk peuvent laisser un reste de
-// 1 ou 2 octets en fin de chunk, ce qui nécessite un padding Base64.
-// Ces tests vérifient que la concaténation des chunks produit exactement le
-// mème résultat que l'encodage global d'un buffer complet.
+// The input chunk size is divisible by 3 so independently encoded chunks can
+// be concatenated without padding in the middle of the Base64 payload.
 
 describe('fileToBase64 chunk boundary', () => {
   // Générateur déterministe d'octets
@@ -132,60 +155,9 @@ describe('fileToBase64 chunk boundary', () => {
     }
   }
 
-  it('chunk size - 2 bytes', async () => {
-    await assertBoundary(
-      'chunkSize-2',
-      64,
-      64
-    )
-  })
-
-  it('chunk size - 1 byte', async () => {
-    await assertBoundary(
-      'chunkSize-1',
-      63,
-      64
-    )
-  })
-
-  it('chunk size bytes', async () => {
-    await assertBoundary(
-      'chunkSize',
-      64,
-      64
-    )
-  })
-
-  it('chunk size + 1 byte', async () => {
-    await assertBoundary(
-      'chunkSize+1',
-      65,
-      64
-    )
-  })
-
-  it('chunk size + 2 bytes', async () => {
-    await assertBoundary(
-      'chunkSize+2',
-      66,
-      64
-    )
-  })
-
-  it('multiple full chunks followed by 1 remaining byte', async () => {
-    await assertBoundary(
-      '2xChunkSize+1',
-      2 * 64 + 1,
-      64
-    )
-  })
-
-  it('multiple full chunks followed by 2 remaining bytes', async () => {
-    await assertBoundary(
-      '2xChunkSize+2',
-      2 * 64 + 2,
-      64
-    )
+  it('concatenates correctly across the input chunk boundary', async () => {
+    const chunkSize = 768 * 1024
+    await assertBoundary('chunkSize+1', chunkSize + 1, chunkSize)
   })
 })
 

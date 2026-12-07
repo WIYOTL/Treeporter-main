@@ -27,7 +27,16 @@ function mount(provider: GitProvider) {
 const destination: Destination = {
   repo: { owner: 'o', name: 'r', fullName: 'o/r', defaultBranch: 'main' } as any,
   branch: { name: 'main', isNew: false } as any,
+  targetPath: '',
 } as any
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
 
 describe('useConflicts conflict check errors', () => {
   afterEach(() => {
@@ -65,5 +74,47 @@ describe('useConflicts conflict check errors', () => {
 
     expect(m.current.existingPaths).toEqual(new Set(['a.txt']))
     expect(m.current.conflictCheckError).toBeNull()
+  })
+
+  it('discards stale conflict results and choices when the destination changes', async () => {
+    const stale = deferred<Set<string>>()
+    const current = deferred<Set<string>>()
+    const provider = {
+      listExistingPaths: vi.fn()
+        .mockReturnValueOnce(stale.promise)
+        .mockReturnValueOnce(current.promise),
+    } as unknown as GitProvider
+    const m = mount(provider)
+    const file = {
+      id: 'file-1',
+      relativePath: 'file.txt',
+      file: new File(['test'], 'file.txt'),
+      size: 4,
+      excluded: false,
+    } as DockedFile
+    let staleCheck!: Promise<void>
+    let currentCheck!: Promise<void>
+
+    await act(async () => {
+      staleCheck = m.current.checkConflicts(destination, [file])
+    })
+    await act(async () => {
+      currentCheck = m.current.checkConflicts({ ...destination, targetPath: 'new-folder' }, [file])
+    })
+    expect(m.current.existingPaths).toBeNull()
+    expect(m.current.conflictChoices.size).toBe(0)
+
+    await act(async () => {
+      current.resolve(new Set(['new-folder/file.txt']))
+      await currentCheck
+    })
+    await act(async () => {
+      stale.resolve(new Set(['file.txt']))
+      await staleCheck
+    })
+
+    expect(m.current.existingPaths).toEqual(new Set(['new-folder/file.txt']))
+    expect(m.current.conflictChoices).toEqual(new Map([['file-1', 'replace']]))
+    expect(m.current.conflictLoading).toBe(false)
   })
 })

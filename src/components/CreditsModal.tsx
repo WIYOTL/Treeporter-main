@@ -1,3 +1,4 @@
+import packageJson from '../../package.json'
 import { useI18n } from '../i18n/I18nProvider'
 
 interface Props {
@@ -71,7 +72,7 @@ export function CreditsModal({ open, onClose }: Props) {
 
           <p>
             <strong>{t('credits.version')}</strong>
-            <span>2.1.1</span>
+            <span>{packageJson.version}</span>
           </p>
         </div>
       </div>

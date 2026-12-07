@@ -31,6 +31,7 @@ export interface GitHubRef {
 
 /** Réponse de `GET /repos/{owner}/{repo}/git/trees/{sha}?recursive=1`. */
 export interface GitHubTree {
+  truncated?: boolean
   tree: Array<{
     path: string
     type: string

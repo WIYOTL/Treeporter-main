@@ -1,3 +1,4 @@
+import packageJson from '../../package.json'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { useI18n } from '../i18n/I18nProvider'
 
@@ -19,7 +20,7 @@ export function AppFooter({
       <div className="app-footer-meta">
         <span className="app-footer-brand">
           Treeporter
-          <span className="app-footer-brand-version">v2.1.1</span>
+          <span className="app-footer-brand-version">v{packageJson.version}</span>
         </span>
         <span className="app-footer-dot" aria-hidden="true" />
         <span>{t('footer.developedBy')}</span>

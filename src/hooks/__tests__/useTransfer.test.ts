@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { GitProvider } from '../../services/gitProvider'
+import { GitDockError, type GitProvider } from '../../services/gitProvider'
 import { useTransfer } from '../useTransfer'
 import type { Destination, DockedFile } from '../../types'
 
@@ -57,7 +57,7 @@ describe('useTransfer concurrency guard', () => {
     act(() => {
       p2 = current.runCommit(destination, [], new Map(), null)
     })
-    expect(p2).resolves.toBeNull()
+    await expect(p2).resolves.toBeNull()
     d.resolve({ filesSent: 1, commitSha: 'c', commitUrl: 'u', filesFailed: 0, batchCount: 1, currentBatch: 1, totalBatches: 1 })
     await p1!
   })
@@ -103,5 +103,40 @@ describe('useTransfer concurrency guard', () => {
     await act(async () => { await p1! })
     m.sync()
     expect(m.current.fatalError).toEqual({ key: 'errors.transfer', detail: 'boom' })
+  })
+
+  it('retries every file after a partial non-batched upload failure', async () => {
+    const d = deferred<any>()
+    const m = mount(d.promise)
+    const files: DockedFile[] = [
+      { id: 'uploaded', relativePath: 'uploaded.txt', file: new File(['ok'], 'uploaded.txt'), size: 2, excluded: false },
+      { id: 'failed', relativePath: 'failed.txt', file: new File(['no'], 'failed.txt'), size: 2, excluded: false },
+    ]
+    const commit = vi.mocked(m.providerRef.current.commit)
+    commit.mockImplementationOnce(async (_plan, callbacks) => {
+      callbacks.onItems([
+        { id: 'uploaded', path: 'uploaded.txt', size: 2, status: 'done' },
+        { id: 'failed', path: 'failed.txt', size: 2, status: 'error' },
+      ])
+      throw new GitDockError('INCOMPLETE')
+    })
+    commit.mockResolvedValueOnce({
+      filesSent: 2,
+      commitSha: 'commit',
+      commitUrl: 'https://github.com/o/r/commit/commit',
+      filesFailed: 0,
+      batchCount: 1,
+      currentBatch: 1,
+      totalBatches: 1,
+    })
+
+    await act(async () => {
+      await m.current.runCommit(destination, files, new Map(), null)
+    })
+    await act(async () => {
+      await m.current.handleRetry(destination, files, new Map(), null)
+    })
+
+    expect(commit).toHaveBeenNthCalledWith(2, expect.anything(), expect.anything(), undefined)
   })
 })
