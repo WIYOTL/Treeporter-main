@@ -7,7 +7,7 @@
 <p align="center">
   <strong>Simple. Rapide. Treeporter.</strong>
   <br />
-  Envoyez vos fichiers vers GitHub sans commandes Git complexes ni terminal.
+  Envoyez des fichiers, des dossiers et des archives ZIP vers GitHub depuis n’importe quel appareil. Sans terminal ni commandes Git.
 </p>
 
 <p align="center">
