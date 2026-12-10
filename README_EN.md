@@ -3,7 +3,7 @@
 
 **Simple. Fast. Treeporter.**
 
-Push your files to GitHub without complex Git commands or terminal operations.
+Upload files, folders and ZIP archives to GitHub from any device. No Git commands or terminal required.
 
 ![Version](https://img.shields.io/badge/version-2.1.2-blue)
 ![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20PWA-green)
