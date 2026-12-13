@@ -83,11 +83,20 @@ Treeporter est proposé gratuitement et son code source est disponible sur GitHu
 
 Tu souhaites découvrir Treeporter avant de connecter ton compte GitHub ?
 
+<p align="center">
+  <img
+    src="Treeporter.gif"
+    alt="Démonstration animée de Treeporter V2.1.2"
+    width="800"
+  />
+</p>
+
 Le **mode démo** te permet de tester l'interface et de simuler un transfert sans envoyer de fichiers sur GitHub.
 
 **[Ouvrir Treeporter](https://wiyotl.github.io/Treeporter-main/)**
 
 Pour effectuer de véritables transferts, connecte ton compte GitHub à l'aide d'un Personal Access Token (PAT). Les permissions nécessaires sont détaillées dans la section [Connexion GitHub](#-connexion-github).
+
 
 ---
 
