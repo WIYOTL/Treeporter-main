@@ -215,8 +215,9 @@ export function checkTransferLimits(files: DockedFile[]): {
   const includedFiles = files.filter((f) => !f.excluded)
   const totalSizeValue = totalSize(includedFiles)
   const fileCount = includedFiles.length
-  // Vérifier tous les fichiers pour hasTooLargeFiles, pas seulement les inclus
-  const hasTooLargeFiles = files.some((f) => f.isTooLarge)
+  // Un fichier trop gros pour l'API GitHub qui est exclu (cas par défaut) ne doit
+  // pas bloquer le transfert des autres : seule une ré-inclusion explicite bloque.
+  const hasTooLargeFiles = files.some((f) => f.isTooLarge && !f.excluded)
   const exceedsCommitSize = totalSizeValue > MAX_RECOMMENDED_COMMIT_SIZE_BYTES
   const exceedsFileCount = fileCount > MAX_RECOMMENDED_FILE_COUNT_PER_COMMIT
   const exceedsTotalSize = totalSizeValue > MAX_TOTAL_SIZE_BYTES

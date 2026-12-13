@@ -162,9 +162,11 @@ export function ScreenPreview({
                     <div className="ticket-path">{f.relativePath}</div>
                     <div className="ticket-meta">{f.excludeReason ? t(f.excludeReason) : ''}</div>
                   </div>
-                  <button className="btn btn-ghost btn-sm" onClick={() => onToggleExclude(f.id)}>
-                    {t('preview.include')}
-                  </button>
+                  {!f.isTooLarge && (
+                    <button className="btn btn-ghost btn-sm" onClick={() => onToggleExclude(f.id)}>
+                      {t('preview.include')}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

@@ -429,7 +429,7 @@ export function ScreenDestination({
                 <div
                   className="field-hint destination-path-error"
                 >
-                  {t('destination.invalidTargetPath', { reason: targetPathError })}
+                  {t('destination.invalidTargetPath', { reason: t(targetPathError) })}
                 </div>
               )}
             </div>

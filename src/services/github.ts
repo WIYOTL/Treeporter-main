@@ -253,6 +253,12 @@ async function gh<T>(token: string, path: string, init?: RequestInit): Promise<T
     throw new GitDockError(redactToken(bodyMessage, cleanToken) || `${res.status} ${res.statusText}`, undefined, res.status, userMessage)
   }
 
+  // 204 No Content (ex. DELETE /git/refs/...) : pas de corps à parser, res.json()
+  // rejetterait avec une SyntaxError sur un corps vide.
+  if (res.status === 204) {
+    return undefined as T
+  }
+
   return res.json() as Promise<T>
 }
 
@@ -382,7 +388,9 @@ export class GitHubClient implements GitProvider {
   async listBranches(repo: RepoRef): Promise<string[]> {
     const all: GitHubBranch[] = []
     let page = 1
-    while (true) {
+    // Même garde-fou que listRepos (5000 branches) pour éviter une boucle infinie
+    // en cas de réponse inattendue de l'API.
+    while (page <= 50) {
       const batch = await gh<GitHubBranch[]>(this.token, `/repos/${repo.fullName}/branches?per_page=100&page=${page}`)
       all.push(...batch)
       if (batch.length < 100) break

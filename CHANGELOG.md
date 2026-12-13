@@ -1,10 +1,34 @@
 # Changelog
 
-Ce fichier retrace l'évolution de Treeporter, de sa première version (V1) à la version actuelle (V2.1.2).
+<p align="center">
+  <strong>Français</strong>
+  ·
+  <a href="CHANGELOG_EN.md"><strong>English</strong></a>
+</p>
+
+Ce fichier retrace l'évolution de Treeporter, de sa première version (V1) à la version actuelle (V2.1.3).
 
 Les versions sont présentées dans l'ordre chronologique inverse (la plus récente en premier).
 
-Les informations proviennent des fichiers README.md (français) et README_EN.md (anglais) à la racine du projet. Les dates de publication ont été fournies par le propriétaire du projet ; seuls V2.1.0 et V2.1.0-beta disposent actuellement d'un tag GitHub.
+Les informations proviennent des fichiers README.md (français) et README_EN.md (anglais) à la racine du projet. Les dates de publication ont été fournies par le propriétaire du projet.
+
+---
+
+## V2.1.3 — 13 décembre 2026
+
+### Fixed
+- **Transfert bloqué par un fichier exclu (HIGH)** : un dossier contenant un fichier de plus de 100 Mo (limite de l'API GitHub) bloquait tout le transfert sur l'écran Destination avec l'erreur « fichiers trop volumineux », alors même que le fichier était automatiquement exclu de l'envoi. La détection ne compte désormais que les fichiers trop gros réellement inclus ; le bouton « Inclure » de l'aperçu est masqué pour ces fichiers et leur ré-inclusion est empêchée (l'upload du blob échouerait de toute façon).
+- **Destination (i18n)** : la raison d'un chemin cible invalide affichait la clé technique brute (ex. `path.emptySegment`) au lieu du texte traduit. Désormais localisée via `t()`.
+- **Google Analytics (CSP)** : `connect-src` ne couvrait pas les collecteurs régionaux (`region1.google-analytics.com`, etc.), bloquant certains beacons GA4 en Europe. Ajout de `https://*.google-analytics.com` et `https://*.analytics.google.com`.
+- **Suppression de branche temporaire (robustesse)** : `gh()` tentait de parser le corps JSON d'une réponse 204 No Content (DELETE de référence Git), rejetant avec une SyntaxError avalée par le `catch`. Un 204 retourne désormais `undefined` sans parsing.
+- **Pagination des branches (robustesse)** : `listBranches` bouclait sans garde-fou (`while (true)`), contrairement à `listRepos`. Limitée à 50 pages (5000 branches) comme la pagination des dépôts.
+- **Progression en mode fractionné** : la barre de progression et le pourcentage repartaient à zéro à chaque batch. Les items sont désormais accumulés entre batches dans `useTransfer` : la progression est globale et les fichiers des batches précédents restent affichés comme terminés.
+
+### Changed
+- **README (bascule de langue)** : lien de bascule en tête de `README.md` et `README_EN.md` — la langue courante est affichée en gras, l'autre est un lien direct vers sa traduction. Badge de version des deux README aligné sur 2.1.3.
+
+### Tests
+- `fileTree.test.ts` : les tests de `hasTooLargeFiles` sont mis à jour — un fichier trop gros exclu ne bloque plus le transfert ; seule une inclusion explicite est signalée.
 
 ---
 
@@ -177,11 +201,11 @@ Les versions potentielles entre V1.0.0 et V2.0.0 (par exemple V1.3, V1.4, V1.5, 
 
 - `README.md` et `README_EN.md` : versions et fonctionnalités actuellement documentées.
 - Dates de publication des versions : informations fournies par le propriétaire du projet.
-- `package.json` : numéro de version actuel (2.1.2).
+- `package.json` : numéro de version actuel (2.1.3).
 - Code source : fonctionnalités et corrections présentes dans l'application.
 
 ## Limitations
 
-- Les dates de publication des versions autres que V2.1.0 et V2.1.0-beta ne sont pas corroborées par un tag GitHub.
+- Les dates de publication des versions ont été fournies par le propriétaire du projet et ne sont pas toutes corroborées par un tag GitHub.
 - Les incohérences entre README.md et README_EN.md (attribution des fonctionnalités aux versions V1.1, V1.2 et V1.2.1 ; absence de V1.2.1 dans la version française) sont signalées telles quelles.
 - Aucune fonctionnalité, date ou numéro de version n'a été inventé.

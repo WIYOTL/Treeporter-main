@@ -47,6 +47,10 @@ export function useTransfer(providerRef: RefObject<GitProvider | null>) {
     }
 
     try {
+      // En mode fractionné, chaque batch réémet sa propre liste d'items : on les
+      // accumule par id pour que la progression et le pourcentage restent globaux
+      // (les fichiers des batches précédents restent affichés comme « done »).
+      const accumulatedItems = new Map<string, UploadItem>()
       const res = await providerRef.current.commit(
         {
           repo: destination.repo,
@@ -57,7 +61,10 @@ export function useTransfer(providerRef: RefObject<GitProvider | null>) {
         },
         {
           onSteps: setSteps,
-          onItems: setItems,
+          onItems: (incoming: UploadItem[]) => {
+            for (const item of incoming) accumulatedItems.set(item.id, item)
+            setItems(Array.from(accumulatedItems.values()))
+          },
           onBatchProgress: (current: number, total: number) => {
             setCurrentBatch(current)
             setTotalBatches(total)

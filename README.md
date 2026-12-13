@@ -1,4 +1,10 @@
 <p align="center">
+  <strong>Français</strong>
+  ·
+  <a href="README_EN.md"><strong>English</strong></a>
+</p>
+
+<p align="center">
   <img width="192" height="192" alt="Logo Treeporter" src="https://github.com/user-attachments/assets/ea745944-d66c-4704-87ea-ded9fbe4d2a0" />
 </p>
 
@@ -11,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.1.2-blue" alt="Version 2.1.2" />
+  <img src="https://img.shields.io/badge/version-2.1.3-blue" alt="Version 2.1.3" />
   <img src="https://img.shields.io/badge/platform-Web%20%7C%20PWA%20%7C%20macOS-lightgrey" alt="Plateformes : Web, PWA, macOS" />
   <img src="https://img.shields.io/badge/language-FR%20%7C%20EN-green" alt="Langues : français et anglais" />
   <img src="https://img.shields.io/badge/PWA-Available-purple" alt="PWA disponible" />

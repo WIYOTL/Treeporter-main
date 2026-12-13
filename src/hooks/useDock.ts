@@ -67,7 +67,13 @@ export function useDock() {
   }
 
   function handleToggleExclude(id: string) {
-    setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, excluded: !f.excluded } : f)))
+    setFiles((prev) => prev.map((f) => {
+      if (f.id !== id) return f
+      // Un fichier au-delà de la limite de l'API GitHub (100 Mo) ne peut pas être
+      // ré-inclus : l'upload du blob échouerait quoi qu'il arrive.
+      if (f.excluded && f.isTooLarge) return f
+      return { ...f, excluded: !f.excluded }
+    }))
   }
 
   function requestClear() {

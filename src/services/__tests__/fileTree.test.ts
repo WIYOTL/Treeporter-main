@@ -294,10 +294,22 @@ describe('resolveRenamedPath', () => {
       expect(limits.exceedsCommitSize).toBe(false)
     })
 
-    it('should detect when files contain too large files', () => {
+    it('should not flag an excluded too large file (V2.1.3 : ne bloque pas le transfert)', () => {
+      const largeFile = makeFile('huge.bin', 'x')
+      Object.defineProperty(largeFile, 'size', { value: MAX_GITHUB_FILE_SIZE_BYTES + 1 })
+      // filesToDocked marque automatiquement le fichier trop gros comme exclu
+      const [docked] = filesToDocked([largeFile])
+      expect(docked.excluded).toBe(true)
+
+      const limits = checkTransferLimits([docked])
+      expect(limits.hasTooLargeFiles).toBe(false)
+    })
+
+    it('should flag a too large file only when it is explicitly included', () => {
       const largeFile = makeFile('huge.bin', 'x')
       Object.defineProperty(largeFile, 'size', { value: MAX_GITHUB_FILE_SIZE_BYTES + 1 })
       const [docked] = filesToDocked([largeFile])
+      docked.excluded = false
 
       const limits = checkTransferLimits([docked])
       expect(limits.hasTooLargeFiles).toBe(true)
@@ -327,7 +339,7 @@ describe('resolveRenamedPath', () => {
       const limits = checkTransferLimits(dockedFiles)
       expect(limits.totalSize).toBe(1024) // Seuls les fichiers non exclus sont comptés
       expect(limits.fileCount).toBe(1)
-      expect(limits.hasTooLargeFiles).toBe(true) // Le fichier large est exclu mais détécté
+      expect(limits.hasTooLargeFiles).toBe(false) // Le fichier large est exclu, il ne bloque pas le transfert
     })
   })
 
