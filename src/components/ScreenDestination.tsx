@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { MessageDescriptor } from '../i18n/message'
 import type { RepoRef, Destination } from '../types'
-import { getTargetPathError } from '../services/fileTree'
+import { getBranchNameError, getTargetPathError } from '../services/fileTree'
 import { useI18n } from '../i18n/I18nProvider'
 
 interface Props {
@@ -66,14 +66,22 @@ export function ScreenDestination({
   const [branchQuery, setBranchQuery] = useState('')
   const [newBranchMode, setNewBranchMode] = useState(false)
   const [newBranchName, setNewBranchName] = useState('')
+  // À vrai dès que l'utilisateur tape dans le champ : sans cela, l'effet de
+  // synchronisation ci-dessous réécrivait l'input avec la valeur trimmée à chaque
+  // frappe, supprimant l'espace au moment même où on le tape (impossible de saisir
+  // un nom comme «ma feature» et sauts de curseur).
+  const newBranchNameEdited = useRef(false)
 
   useEffect(() => {
     if (destination.branch?.isNew) {
       setNewBranchMode(true)
-      setNewBranchName(destination.branch.name)
+      if (!newBranchNameEdited.current) {
+        setNewBranchName(destination.branch.name)
+      }
     } else {
       setNewBranchMode(false)
       setNewBranchName('')
+      newBranchNameEdited.current = false
     }
   }, [destination.branch])
 
@@ -95,11 +103,25 @@ export function ScreenDestination({
     destination.targetPath
   )
 
+  // Validation du nom de nouvelle branche (règles Git ref) + doublon éventuel
+  // avec une branche existante du dépôt. Un nom invalide n'est rejeté par
+  // GitHub qu'au POST /git/refs, après l'upload de tous les blobs.
+  const newBranchError = newBranchMode && destination.branch?.isNew
+    ? getBranchNameError(newBranchName)
+    : null
+  const newBranchDuplicate =
+    newBranchMode &&
+    destination.branch?.isNew === true &&
+    newBranchName.trim().length > 0 &&
+    branches.some((b) => b === newBranchName.trim())
+
   const canContinue = Boolean(
     destination.repo &&
       destination.repo.canPush !== false &&
       destination.branch &&
       destination.branch.name.trim().length > 0 &&
+      !newBranchError &&
+      !newBranchDuplicate &&
       destination.commitMessage.trim() &&
       !emptyRepo &&
       !branchError &&
@@ -350,7 +372,15 @@ export function ScreenDestination({
                       newBranchMode ? 'is-selected' : ''
                     }`}
                     style={{ width: '100%' }}
-                    onClick={() => setNewBranchMode(true)}
+                    onClick={() => {
+                      setNewBranchMode(true)
+                      // Sélectionner explicitement le mode nouvelle branche : sans
+                      // cela, continuer envoyait vers la branche existante encore
+                      // sélectionnée alors que l'UI affichait « Nouvelle branche ».
+                      onChange({
+                        branch: { name: '', isNew: true },
+                      })
+                    }}
                   >
                     <span className="destination-row-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24">
@@ -367,13 +397,14 @@ export function ScreenDestination({
                 </div>
 
                 {newBranchMode && (
-                  <div className="field destination-newbranch" style={{ marginTop: 8 }}>
+                  <div className={`field destination-newbranch ${newBranchError || newBranchDuplicate ? 'is-invalid' : ''}`} style={{ marginTop: 8 }}>
                     <input
                       placeholder={t('destination.newBranchPlaceholder')}
                       value={newBranchName}
                       onChange={(event) => {
                         const branchName = event.target.value
 
+                        newBranchNameEdited.current = true
                         setNewBranchName(branchName)
 
                         onChange({
@@ -388,6 +419,18 @@ export function ScreenDestination({
                     <div className="field-hint">
                       {t('destination.branchCreatedFrom', { branch: destination.repo.defaultBranch })}
                     </div>
+
+                    {newBranchError && (
+                      <div className="field-hint destination-path-error">
+                        {t('destination.invalidBranchName', { reason: t(newBranchError) })}
+                      </div>
+                    )}
+
+                    {!newBranchError && newBranchDuplicate && (
+                      <div className="field-hint destination-path-error">
+                        {t('destination.invalidBranchName', { reason: t('branchName.alreadyExists') })}
+                      </div>
+                    )}
                   </div>
                 )}
               </>

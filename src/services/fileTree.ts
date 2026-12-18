@@ -1,4 +1,4 @@
-import type { DockedFile } from '../types'
+import type { ConflictResolution, DockedFile } from '../types'
 import type { Locale, MessageKey } from '../i18n/messages'
 import type { MessageDescriptor } from '../i18n/message'
 import { messages } from '../i18n/messages'
@@ -70,6 +70,77 @@ export function getTargetPathError(targetPath: string): MessageKey | null {
       ? error.reason
       : 'path.invalid'
   }
+}
+
+// Règles de nommage des références Git (git check-ref-format) : valider côté client
+// évite d'uploader tous les blobs avant de se faire rejeter par POST /git/refs (422).
+// Un nom vide retourne null : l'obligation de saisie est gérée par l'écran Destination.
+export function getBranchNameError(branchName: string): MessageKey | null {
+  const name = branchName.trim()
+
+  if (!name) {
+    return null
+  }
+
+  if (name.startsWith('/') || name.endsWith('/') || name.includes('//')) {
+    return 'branchName.emptySegment'
+  }
+
+  if (
+    name.startsWith('.') ||
+    name.endsWith('.') ||
+    name.includes('..') ||
+    name.split('/').some((segment) => segment.startsWith('.'))
+  ) {
+    return 'branchName.dotSegment'
+  }
+
+  if (name.split('/').some((segment) => segment.endsWith('.lock'))) {
+    return 'branchName.lockSuffix'
+  }
+
+  if (name === '@' || name.includes('@{')) {
+    return 'branchName.atRef'
+  }
+
+  // Espace et caractères de contrôle ASCII 0-32, plus ~ ^ : ? * [ ] \
+  if (/[\u0000-\u0020~^:?*[\]\\]/.test(name)) {
+    return 'branchName.invalidChar'
+  }
+
+  return null
+}
+
+/**
+ * Un arbre Git ne peut pas contenir un blob et un dossier de même nom au même
+ * niveau (ex. le fichier "notes" et le dossier "notes/" implicite de
+ * "notes/todo.md" — cas possible dans une archive ZIP). GitHub rejetterait la
+ * création de l'arbre (422) après l'upload de tous les blobs. On exclut donc le
+ * fichier en collision : le dossier (implicite) gagne.
+ */
+export function markPathConflicts(files: DockedFile[]): DockedFile[] {
+  const includedPaths = files
+    .filter((f) => !f.excluded)
+    .map((f) => f.relativePath)
+
+  const folderPrefixes = new Set<string>()
+  for (const path of includedPaths) {
+    const segments = path.split('/')
+    for (let i = 1; i < segments.length; i++) {
+      folderPrefixes.add(segments.slice(0, i).join('/'))
+    }
+  }
+
+  if (folderPrefixes.size === 0) {
+    return files
+  }
+
+  return files.map((file) => {
+    if (!file.excluded && folderPrefixes.has(file.relativePath)) {
+      return { ...file, excluded: true, excludeReason: 'file.exclude.pathConflict' as const }
+    }
+    return file
+  })
 }
 
 const DEFAULT_IGNORE_PATTERNS: Array<{
@@ -190,7 +261,7 @@ export function mergeDocked(
   }
 
   return {
-    files: Array.from(byPath.values()),
+    files: markPathConflicts(Array.from(byPath.values())),
     overwritten,
   }
 }
@@ -475,4 +546,52 @@ export function resolveRenamedPath(
   }
 
   return canonicalizeRelativePath(candidate)
+}
+
+/**
+ * Chemin final (dans le dépôt cible) de chaque fichier envoyé, par id de fichier.
+ *
+ * Les renommages de conflit sont résolus non seulement contre les chemins déjà
+ * présents sur GitHub, mais aussi contre les chemins finaux des autres fichiers
+ * de l'envoi : sans cela, deux fichiers pourraient viser le même chemin (ex. un
+ * renommé en "a (2).txt" pendant qu'un fichier local "a (2).txt" non conflictuel
+ * y est envoyé tel quel) et GitHub rejetterait l'arbre en 422.
+ *
+ * Les fichiers ignorés (conflit « Ignorer ») et exclus ne reçoivent pas de chemin.
+ * Un renommage n'est résolu que si les chemins distants sont connus (existingPaths) :
+ * sans vérification de conflit, le fichier part avec son chemin d'origine.
+ */
+export function resolveSendPaths(
+  files: DockedFile[],
+  targetPath: string,
+  conflictChoices: Map<string, ConflictResolution>,
+  existingPaths: Set<string> | null
+): Map<string, string> {
+  const sendable = files.filter(
+    (f) => !f.excluded && conflictChoices.get(f.id) !== 'ignore'
+  )
+
+  const finalPaths = new Map<string, string>()
+  const takenPaths = new Set<string>()
+
+  // Première passe : les chemins fixes (sans renommage) bloquent déjà leur emplacement.
+  for (const file of sendable) {
+    if (conflictChoices.get(file.id) === 'rename' && existingPaths) continue
+    const path = joinTargetPath(targetPath, file.relativePath)
+    finalPaths.set(file.id, path)
+    takenPaths.add(path)
+  }
+
+  // Deuxième passe : les renommages évitent chemins distants + chemins déjà pris.
+  for (const file of sendable) {
+    if (conflictChoices.get(file.id) !== 'rename' || !existingPaths) continue
+    const original = joinTargetPath(targetPath, file.relativePath)
+    const blocked = new Set(existingPaths)
+    for (const taken of takenPaths) blocked.add(taken)
+    const renamed = resolveRenamedPath(original, blocked)
+    finalPaths.set(file.id, renamed)
+    takenPaths.add(renamed)
+  }
+
+  return finalPaths
 }

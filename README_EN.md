@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.1.3-blue" alt="Version 2.1.3" />
+  <img src="https://img.shields.io/badge/version-2.1.4-blue" alt="Version 2.1.4" />
   <img src="https://img.shields.io/badge/platform-Web%20%7C%20PWA%20%7C%20macOS-lightgrey" alt="Platforms: Web, PWA, macOS" />
   <img src="https://img.shields.io/badge/language-FR%20%7C%20EN-green" alt="Languages: French and English" />
   <img src="https://img.shields.io/badge/PWA-Available-purple" alt="PWA available" />

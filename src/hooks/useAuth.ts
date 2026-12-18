@@ -114,6 +114,18 @@ export function useAuth(setScreen: (screen: ScreenId) => void) {
    *  c'est à l'appelant (App.tsx) d'orchestrer la réinitialisation complète. */
   async function disconnectAuth() {
     await clearToken()
+    resetAuthState()
+  }
+
+  /** Sortie du mode démo : réinitialise l'état d'authentification sans effacer le
+   *  token enregistré. Un token réel peut très bien être stocké pendant que
+   *  l'utilisateur est en démo (ex. la vérification de session a échoué pour cause
+   *  de réseau juste avant) — le détruire serait une perte de données. */
+  function exitDemo() {
+    resetAuthState()
+  }
+
+  function resetAuthState() {
     providerRef.current = null
     setDemo(false)
     setTokenType(null)
@@ -135,5 +147,6 @@ export function useAuth(setScreen: (screen: ScreenId) => void) {
     handleDemo,
     handleRetrySession,
     disconnectAuth,
+    exitDemo,
   }
 }

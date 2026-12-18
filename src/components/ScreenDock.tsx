@@ -4,12 +4,16 @@ import { TreeView } from './TreeView'
 import { ActionSheet } from './ActionSheet'
 import { ConfirmModal } from './ConfirmModal'
 import { formatBytes, totalSize } from '../services/fileTree'
+import type { DroppedItem } from '../services/droppedItems'
+import { collectDroppedItems, getDroppedEntries } from '../services/droppedItems'
+import type { FileSystemEntryLike } from '../services/droppedItems'
 import type { MessageDescriptor } from '../i18n/message'
 import { useI18n } from '../i18n/I18nProvider'
 
 interface Props {
   files: DockedFile[]
   onAdd: (fileList: FileList) => void
+  onAddDropped: (dropped: DroppedItem[]) => void
   onAddZip: (zipFile: File) => void
   onRemove: (id: string) => void
   onRequestClear: () => void
@@ -33,9 +37,51 @@ function isZipFile(file: File): boolean {
   )
 }
 
+function addPlainFiles(
+  files: File[],
+  onAdd: Props['onAdd'],
+  onAddZip: Props['onAddZip']
+) {
+  const zipFiles = files.filter(isZipFile)
+  const plainFiles = files.filter((f) => !isZipFile(f))
+
+  if (zipFiles.length === 1 && plainFiles.length === 0) {
+    onAddZip(zipFiles[0])
+    return
+  }
+
+  if (plainFiles.length > 0) {
+    const dt = new DataTransfer()
+    plainFiles.forEach((f) => dt.items.add(f))
+    onAdd(dt.files)
+  }
+  zipFiles.forEach((z) => onAddZip(z))
+}
+
+async function addDroppedEntries(
+  entries: FileSystemEntryLike[],
+  onAddDropped: Props['onAddDropped'],
+  onAddZip: Props['onAddZip']
+) {
+  const items = await collectDroppedItems(entries)
+  if (items.length === 0) return
+
+  const zipItems = items.filter((i) => isZipFile(i.file))
+  const plainItems = items.filter((i) => !isZipFile(i.file))
+
+  if (zipItems.length === 1 && plainItems.length === 0) {
+    onAddZip(zipItems[0].file)
+    return
+  }
+
+  if (plainItems.length > 0) onAddDropped(plainItems)
+  zipItems.forEach((z) => onAddZip(z.file))
+}
+
 export function ScreenDock({
   files,
   onAdd,
+  onAddDropped,
   onAddZip,
   onRemove,
   onRequestClear,
@@ -64,25 +110,24 @@ export function ScreenDock({
     e.preventDefault()
     setDragOver(false)
 
-    const droppedFiles = e.dataTransfer.files
-    if (!droppedFiles || droppedFiles.length === 0) return
-
-    const zipFiles = Array.from(droppedFiles).filter(isZipFile)
-    const plainFiles = Array.from(droppedFiles).filter((f) => !isZipFile(f))
-
-    if (zipFiles.length === 1 && plainFiles.length === 0) {
-      onAddZip(zipFiles[0])
+    // Parcours récursif des dossiers déposés via webkitGetAsEntry. Sans cela,
+    // un dossier déposé apparaît dans dataTransfer.files comme un pseudo-fichier
+    // de 0 octet, qui finirait uploadé comme fichier vide sur GitHub.
+    // e.dataTransfer n'est lisible que pendant ce handler : lire les entrées ici,
+    // de manière synchrone ; la traversée elle-même est asynchrone.
+    const entries = getDroppedEntries(e.dataTransfer)
+    if (entries.length > 0) {
+      void addDroppedEntries(entries, onAddDropped, onAddZip)
       return
     }
 
-    // Plusieurs fichiers (éventuellement mêlés à un zip) : on ajoute les
-    // fichiers simples, puis chaque zip est extrait séparément.
-    if (plainFiles.length > 0) {
-      const dt = new DataTransfer()
-      plainFiles.forEach((f) => dt.items.add(f))
-      onAdd(dt.files)
-    }
-    zipFiles.forEach((z) => onAddZip(z))
+    // Repli (navigateurs sans webkitGetAsEntry) : fichiers simples uniquement.
+    // On écarte les pseudo-entrées de 0 octet sans type, qui sont des dossiers.
+    const droppedFiles = Array.from(e.dataTransfer.files ?? []).filter(
+      (f) => f.size > 0 || f.type !== ''
+    )
+    if (droppedFiles.length === 0) return
+    addPlainFiles(droppedFiles, onAdd, onAddZip)
   }
 
   function handleDragOver(e: React.DragEvent) {

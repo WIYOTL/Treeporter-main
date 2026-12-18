@@ -6,11 +6,33 @@
   <a href="CHANGELOG_EN.md"><strong>English</strong></a>
 </p>
 
-Ce fichier retrace l'évolution de Treeporter, de sa première version (V1) à la version actuelle (V2.1.3).
+Ce fichier retrace l'évolution de Treeporter, de sa première version (V1) à la version actuelle (V2.1.4).
 
 Les versions sont présentées dans l'ordre chronologique inverse (la plus récente en premier).
 
 Les informations proviennent des fichiers README.md (français) et README_EN.md (anglais) à la racine du projet. Les dates de publication ont été fournies par le propriétaire du projet.
+
+---
+
+## V2.1.4 — 18 décembre 2026
+
+### Fixed
+- **Glisser-déposer d'un dossier (HIGH)** : un dossier déposé sur la zone de transfert apparaissait dans `dataTransfer.files` comme un pseudo-fichier de 0 octet (comportement Chrome/Chromium) et était ajouté comme fichier inclus, puis envoyé comme blob vide sur GitHub. Le dépôt est désormais parcouru récursivement via `webkitGetAsEntry()` (`droppedItems.ts`) : les vrais fichiers sont ajoutés avec leur arborescence, les `.zip` rencontrés sont extraits, et les navigateurs sans support conservent le repli sur `dataTransfer.files` (pseudo-entrées de 0 octet sans type écartées).
+- **Nom de nouvelle branche avec espaces (HIGH)** : l'effet de synchronisation de l'écran Destination réécrivait le champ avec la valeur trimmée à chaque frappe — l'espace disparaissait au moment même où on le tapait, rendant impossible un nom comme « ma feature » et causant des sauts de curseur. Le champ n'est plus réécrit pendant la saisie ; le trim n'est appliqué qu'à la valeur envoyée.
+- **Nom de nouvelle branche non validé (HIGH)** : seuls les champs vides étaient bloqués. Un nom invalide pour Git (`..`, `~ ^ : ? * [ \`, espace, segment se terminant par `.lock`, `//`, début/fin par `/`, `@{`…) n'était rejeté par GitHub qu'au `POST /git/refs` (422), après l'upload de tous les blobs. Une validation des règles de références Git (`getBranchNameError`) + un contrôle de doublon avec les branches existantes bloquent désormais le bouton « Aperçu » avec un message localisé. Cliquer « Nouvelle branche » sélectionne aussi explicitement le mode (avant, continuer pouvait envoyer vers la branche existante encore sélectionnée).
+- **Collision de chemins après « Renommer » (MEDIUM)** : la résolution d'un renommage ne vérifiait que les chemins distants existants, pas les chemins finaux des autres fichiers de l'envoi — deux fichiers pouvaient viser le même chemin (ex. un renommé en `a (2).txt` pendant qu'un fichier local `a (2).txt` non conflictuel y était envoyé tel quel) et GitHub rejetait l'arbre en 422 après l'upload. Nouvelle fonction partagée `resolveSendPaths` : l'aperçu et l'envoi utilisent exactement les mêmes chemins finaux.
+- **Fichier et dossier de même nom dans un ZIP (MEDIUM)** : une archive contenant un fichier `notes` et des fichiers sous `notes/` (dossier implicite) créait des clés React dupliquées dans l'arborescence et aurait été rejetée par Git (un blob et un dossier ne peuvent partager un nom). `mergeDocked` exclut désormais le fichier en collision (raison `file.exclude.pathConflict`) ; le dossier gagne.
+- **Quitter la démo effaçait le token enregistré (MEDIUM)** : « Quitter la démo » appelait `disconnectAuth()` et détruisait un token réel stocké (scénario : vérification de session échouée pour cause de réseau juste avant d'entrer en démo). Un `exitDemo()` dédié réinitialise l'état de démo sans toucher au token.
+- **Clés React dupliquées dans TreeView** : un dossier et un fichier de même nom produisaient deux nœuds avec la même clé ; la clé des dossiers est désormais suffixée par `/`.
+
+### Changed
+- **useDock** : la fusion des fichiers calcule désormais la liste des chemins écrasés en dehors de l'updater de `setFiles` (miroir `filesRef`), supprimant un effet de bord pendant le rendu (double appel sous StrictMode).
+- **Retry d'envoi** : le bouton « Réessayer » réinitialise le lien et l'erreur de Pull Request de la tentative précédente.
+- **Chemins invalides au drop** : un chemin invalide (pratiquement impossible via une vraie arborescence système) est ignoré avec un message dédié (`dock.invalidPath`) au lieu de faire échouer tout l'ajout.
+
+### Tests
+- Nouveaux tests : `getBranchNameError`, `markPathConflicts` (via `mergeDocked`), `resolveSendPaths` (fileTree), traversal `collectDroppedItems`/`getDroppedEntries` (droppedItems, avec découpage par lots de `readEntries`).
+- `localizedScreens.test.ts` : prop `onAddDropped` ajouté aux rendus ScreenDock.
 
 ---
 
@@ -201,7 +223,7 @@ Les versions potentielles entre V1.0.0 et V2.0.0 (par exemple V1.3, V1.4, V1.5, 
 
 - `README.md` et `README_EN.md` : versions et fonctionnalités actuellement documentées.
 - Dates de publication des versions : informations fournies par le propriétaire du projet.
-- `package.json` : numéro de version actuel (2.1.3).
+- `package.json` : numéro de version actuel (2.1.4).
 - Code source : fonctionnalités et corrections présentes dans l'application.
 
 ## Limitations

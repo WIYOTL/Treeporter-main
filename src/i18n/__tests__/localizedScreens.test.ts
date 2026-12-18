@@ -109,7 +109,7 @@ describe('localized screens', () => {
 
   it('renders transfer area empty states and archive errors in both languages', () => {
     const props = {
-      files: [], onAdd: () => {}, onAddZip: () => {}, onRemove: () => {},
+      files: [], onAdd: () => {}, onAddDropped: () => {}, onAddZip: () => {}, onRemove: () => {},
       onRequestClear: () => {}, onConfirmClear: () => {}, onCancelClear: () => {},
       clearConfirmOpen: false, clearConfirmMessage: '', onContinue: () => {},
       overwriteNotice: null, onDismissOverwriteNotice: () => {}, zipLoading: false,

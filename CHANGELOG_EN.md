@@ -6,11 +6,33 @@
 
 # Changelog
 
-This file traces the evolution of Treeporter, from its first version (V1) to the current version (V2.1.3).
+This file traces the evolution of Treeporter, from its first version (V1) to the current version (V2.1.4).
 
 Versions are presented in reverse chronological order (most recent first).
 
 The information comes from the README.md (French) and README_EN.md (English) files at the root of the project. Release dates were provided by the project owner.
+
+---
+
+## V2.1.4 — December 18, 2026
+
+### Fixed
+- **Dragging a folder (HIGH)**: a folder dropped onto the transfer area appeared in `dataTransfer.files` as a 0-byte pseudo-file (Chrome/Chromium behavior) and was added as an included file, then uploaded as an empty blob to GitHub. Drops are now traversed recursively via `webkitGetAsEntry()` (`droppedItems.ts`): real files are added with their folder structure, encountered `.zip` files are extracted, and browsers without support fall back to `dataTransfer.files` (0-byte type-less pseudo-entries filtered out).
+- **New branch name with spaces (HIGH)**: the Destination screen's sync effect rewrote the input with the trimmed value on every keystroke — the space disappeared as soon as it was typed, making names like “my feature” impossible and causing cursor jumps. The input is no longer rewritten while typing; trimming is only applied to the submitted value.
+- **Unvalidated new branch name (HIGH)**: only empty fields were blocked. A name invalid for Git (`..`, `~ ^ : ? * [ \`, space, segment ending with `.lock`, `//`, leading/trailing `/`, `@{`…) was rejected by GitHub only at `POST /git/refs` (422), after all blobs had been uploaded. Git refname rule validation (`getBranchNameError`) plus a duplicate check against existing branches now disable the “Preview” button with a localized message. Clicking “New branch” also explicitly selects the mode (previously, continuing could upload to the still-selected existing branch).
+- **Path collision after “Rename” (MEDIUM)**: rename resolution only checked existing remote paths, not the final paths of the other files in the upload — two files could target the same path (e.g. one renamed to `a (2).txt` while a local, non-conflicting `a (2).txt` was sent as-is) and GitHub rejected the tree with 422 after the upload. New shared function `resolveSendPaths`: preview and upload now use exactly the same final paths.
+- **File and folder with the same name in a ZIP (MEDIUM)**: an archive containing a file `notes` and files under `notes/` (implicit folder) created duplicate React keys in the tree and would have been rejected by Git (a blob and a folder cannot share a name). `mergeDocked` now excludes the conflicting file (reason `file.exclude.pathConflict`); the folder wins.
+- **Exiting demo erased the saved token (MEDIUM)**: “Exit demo” called `disconnectAuth()` and destroyed a stored real token (scenario: session verification failed due to network right before entering the demo). A dedicated `exitDemo()` resets the demo state without touching the token.
+- **Duplicate React keys in TreeView**: a folder and a file with the same name produced two nodes with the same key; folder keys are now suffixed with `/`.
+
+### Changed
+- **useDock**: file merging now computes the overwritten-path list outside the `setFiles` updater (`filesRef` mirror), removing a side effect during rendering (double call under StrictMode).
+- **Upload retry**: the “Retry” button resets the previous attempt's pull request link and error.
+- **Invalid paths on drop**: an invalid path (practically impossible from a real system tree) is skipped with a dedicated message (`dock.invalidPath`) instead of failing the whole addition.
+
+### Tests
+- New tests: `getBranchNameError`, `markPathConflicts` (via `mergeDocked`), `resolveSendPaths` (fileTree), `collectDroppedItems`/`getDroppedEntries` traversal (droppedItems, including `readEntries` batching).
+- `localizedScreens.test.ts`: `onAddDropped` prop added to ScreenDock renders.
 
 ---
 

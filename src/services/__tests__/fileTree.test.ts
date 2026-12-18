@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import type { ConflictResolution, DockedFile } from '../../types'
 import {
   filesToDocked,
+  createDockedFile,
+  getBranchNameError,
   mergeDocked,
   totalSize,
   formatBytes,
@@ -15,6 +18,7 @@ import {
   splitFilesIntoBatches,
   calculateBatchCount,
   getTransferSplitNotice,
+  resolveSendPaths,
 } from '../fileTree'
 
 // Petit helper pour simuler un fichier tel que fourni par un <input type="file">,
@@ -491,5 +495,132 @@ describe('resolveRenamedPath', () => {
       const notice = getTransferSplitNotice(filesToDocked(files))
       expect(notice?.key).toBe('errors.transferExceedsPushSize')
     })
+  })
+})
+
+describe('getBranchNameError (V2.1.4 : validation des noms de branche côté client)', () => {
+  it('accepte les noms de branche valides', () => {
+    expect(getBranchNameError('feature/upload-ui')).toBeNull()
+    expect(getBranchNameError('depuis-iphone')).toBeNull()
+    expect(getBranchNameError('v2.1.4')).toBeNull()
+    expect(getBranchNameError('')).toBeNull() // géré par canContinue (champ requis)
+    expect(getBranchNameError('   ')).toBeNull()
+  })
+
+  it('rejette les espaces et caractères interdits par Git', () => {
+    expect(getBranchNameError('ma feature')).toBe('branchName.invalidChar')
+    expect(getBranchNameError('feature~1')).toBe('branchName.invalidChar')
+    expect(getBranchNameError('a:b')).toBe('branchName.invalidChar')
+    expect(getBranchNameError('a?b')).toBe('branchName.invalidChar')
+    expect(getBranchNameError('a*b')).toBe('branchName.invalidChar')
+    expect(getBranchNameError('a[b]')).toBe('branchName.invalidChar')
+    expect(getBranchNameError('a\\b')).toBe('branchName.invalidChar')
+  })
+
+  it('rejette les segments vides, les points et .lock', () => {
+    expect(getBranchNameError('feature//x')).toBe('branchName.emptySegment')
+    expect(getBranchNameError('/feature')).toBe('branchName.emptySegment')
+    expect(getBranchNameError('feature/')).toBe('branchName.emptySegment')
+    expect(getBranchNameError('a..b')).toBe('branchName.dotSegment')
+    expect(getBranchNameError('.hidden')).toBe('branchName.dotSegment')
+    expect(getBranchNameError('name.lock')).toBe('branchName.lockSuffix')
+    expect(getBranchNameError('x/name.lock')).toBe('branchName.lockSuffix')
+    expect(getBranchNameError('@{x}')).toBe('branchName.atRef')
+  })
+
+  it('ignore les espaces de début/fin avant de valider', () => {
+    expect(getBranchNameError('  feature  ')).toBeNull()
+    expect(getBranchNameError('  ma feature  ')).toBe('branchName.invalidChar')
+  })
+})
+
+describe('markPathConflicts / mergeDocked (V2.1.4 : fichier et dossier de même nom)', () => {
+  it('exclut le fichier dont le chemin est aussi un dossier implicite d’un autre fichier', () => {
+    const existing: DockedFile[] = []
+    const added = [
+      createDockedFile(new File(['readme'], 'README.md'), 'notes/README.md'),
+      createDockedFile(new File(['notes'], 'notes'), 'notes'),
+    ]
+    const { files } = mergeDocked(existing, added)
+
+    const conflict = files.find((f) => f.relativePath === 'notes')
+    const kept = files.find((f) => f.relativePath === 'notes/README.md')
+    expect(conflict?.excluded).toBe(true)
+    expect(conflict?.excludeReason).toBe('file.exclude.pathConflict')
+    expect(kept?.excluded).toBe(false)
+  })
+
+  it('ne marque rien quand il n’y a aucune collision', () => {
+    const added = [
+      createDockedFile(new File(['a'], 'a.txt'), 'docs/a.txt'),
+      createDockedFile(new File(['b'], 'b.txt'), 'docs/b.txt'),
+    ]
+    const { files } = mergeDocked([], added)
+    expect(files.every((f) => !f.excluded)).toBe(true)
+  })
+
+  it('laisse un fichier déjà exclu tel quel', () => {
+    const excluded = { ...createDockedFile(new File(['x'], '.env'), '.env'), excluded: true, excludeReason: 'file.exclude.env' as const }
+    const other = createDockedFile(new File(['y'], 'y.md'), 'docs/.env/y')
+    const { files } = mergeDocked([], [excluded, other])
+    // 'docs/.env/y' crée le préfixe dossier "docs/.env" ; le fichier exclu '.env' est à la racine : pas de collision.
+    expect(files.find((f) => f.relativePath === '.env')?.excludeReason).toBe('file.exclude.env')
+  })
+})
+
+describe('resolveSendPaths (V2.1.4 : pas de collision entre fichiers de l’envoi)', () => {
+  const makeDocked = (relativePath: string): DockedFile => createDockedFile(new File(['x'], relativePath), relativePath)
+
+  it('renvoie le chemin cible pour un fichier sans conflit', () => {
+    const files = [makeDocked('a.txt')]
+    const paths = resolveSendPaths(files, 'dossier', new Map(), new Set())
+    expect(paths.get(files[0].id)).toBe('dossier/a.txt')
+  })
+
+  it('exclut les fichiers ignorés et exclus de la résolution', () => {
+    const files = [makeDocked('a.txt'), makeDocked('b.txt')]
+    files[1].excluded = true
+    const choices = new Map([[files[0].id, 'ignore' as ConflictResolution]])
+    const paths = resolveSendPaths(files, '', choices, null)
+    expect(paths.has(files[0].id)).toBe(false)
+    expect(paths.has(files[1].id)).toBe(false)
+  })
+
+  it('résout un renommage contre les chemins distants (comportement historique)', () => {
+    const files = [makeDocked('a.txt')]
+    const choices = new Map([[files[0].id, 'rename' as ConflictResolution]])
+    const paths = resolveSendPaths(files, '', choices, new Set(['a.txt']))
+    expect(paths.get(files[0].id)).toBe('a (2).txt')
+  })
+
+  it('un renommage évite le chemin fixe d’un autre fichier de l’envoi (collision 422)', () => {
+    const a = makeDocked('a.txt')   // en conflit distant → sera renommé
+    const b = makeDocked('a (2).txt') // absent du distant → envoyé tel quel
+    const choices = new Map([[a.id, 'rename' as ConflictResolution]])
+    const paths = resolveSendPaths([a, b], '', choices, new Set(['a.txt']))
+    expect(paths.get(b.id)).toBe('a (2).txt')
+    expect(paths.get(a.id)).toBe('a (3).txt')
+  })
+
+  it('deux renommages vers la même progression ne se chevauchent pas', () => {
+    const a = makeDocked('a.txt')
+    const b = makeDocked('a (2).txt')
+    const choices = new Map([
+      [a.id, 'rename' as ConflictResolution],
+      [b.id, 'rename' as ConflictResolution],
+    ])
+    const paths = resolveSendPaths([a, b], '', choices, new Set(['a.txt', 'a (2).txt']))
+    const values = [...paths.values()]
+    expect(new Set(values).size).toBe(2)
+    // Les deux chemins restent distincts et différents des chemins distants existants.
+    expect(values).toContain('a (3).txt')
+    expect(values).toContain('a (2) (2).txt')
+  })
+
+  it('sans vérification de conflit (existingPaths null), le fichier garde son chemin d’origine', () => {
+    const a = makeDocked('a.txt')
+    const choices = new Map([[a.id, 'rename' as ConflictResolution]])
+    const paths = resolveSendPaths([a], '', choices, null)
+    expect(paths.get(a.id)).toBe('a.txt')
   })
 })

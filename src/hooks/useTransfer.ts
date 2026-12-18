@@ -3,7 +3,7 @@ import type { RefObject } from 'react'
 import type { DockedFile, Destination, UploadStep, UploadItem, SendResult, ConflictResolution } from '../types'
 import type { GitProvider } from '../services/gitProvider'
 import { GitDockError } from '../services/gitProvider'
-import { joinTargetPath, resolveRenamedPath } from '../services/fileTree'
+import { resolveSendPaths } from '../services/fileTree'
 import { messageFromError } from '../i18n/message'
 import type { MessageDescriptor } from '../i18n/message'
 
@@ -34,16 +34,15 @@ export function useTransfer(providerRef: RefObject<GitProvider | null>) {
 
     // Applique les résolutions de conflits choisies par l'utilisateur : les fichiers "Ignorer"
     // sont retirés de l'envoi, les fichiers "Renommer" reçoivent un chemin alternatif libre.
+    // resolveSendPaths résout les renommages contre les chemins distants ET les chemins
+    // finaux des autres fichiers : deux fichiers ne peuvent plus viser le même chemin
+    // (sinon GitHub rejetterait l'arbre en 422 après l'upload des blobs).
+    const finalPaths = resolveSendPaths(files, destination.targetPath, conflictChoices, existingPaths)
     const filesForSend: DockedFile[] = []
     for (const f of files) {
-      const choice = conflictChoices.get(f.id)
-      if (choice === 'ignore') continue
-      if (choice === 'rename' && existingPaths) {
-        const original = joinTargetPath(destination.targetPath, f.relativePath)
-        filesForSend.push({ ...f, renamedPath: resolveRenamedPath(original, existingPaths) })
-      } else {
-        filesForSend.push(f)
-      }
+      if (conflictChoices.get(f.id) === 'ignore') continue
+      const finalPath = finalPaths.get(f.id)
+      filesForSend.push(finalPath !== undefined ? { ...f, renamedPath: finalPath } : f)
     }
 
     try {

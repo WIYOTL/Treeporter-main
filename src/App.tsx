@@ -202,6 +202,11 @@ export default function App() {
   }
 
   async function handleSendRetry() {
+    // Repartir d'un état PR propre : les liens/erreurs d'une tentative précédente
+    // ne doivent pas rester affichés après le nouvel essai.
+    setPrUrl(null)
+    setPrError(null)
+
     const branchWasNew =
       destination.destination.branch?.isNew === true
 
@@ -287,7 +292,9 @@ export default function App() {
   }
 
   async function handleExitDemo() {
-    await auth.disconnectAuth()
+    // Ne pas détruire un token réel enregistré : il peut exister pendant la démo
+    // (ex. vérification de session échouée pour cause de réseau juste avant).
+    auth.exitDemo()
     dock.resetDock()
     destination.resetDestination()
     transfer.resetTransfer()
@@ -467,6 +474,7 @@ export default function App() {
           <ScreenDock
             files={dock.files}
             onAdd={dock.handleAdd}
+            onAddDropped={dock.handleAddDropped}
             onAddZip={dock.handleAddZip}
             onRemove={dock.handleRemove}
             onRequestClear={dock.requestClear}

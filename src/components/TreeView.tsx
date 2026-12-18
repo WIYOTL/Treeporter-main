@@ -44,7 +44,7 @@ function TreeLevel({
       {nodes.map((node) =>
         node.isFolder ? (
           <details
-            key={node.path}
+            key={`${node.path}/`}
             open={!closedPaths.has(node.path)}
             className="tree-folder"
             onToggle={(e) => onToggle(node.path, e.currentTarget.open)}

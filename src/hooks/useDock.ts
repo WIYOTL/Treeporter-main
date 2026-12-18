@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DockedFile } from '../types'
-import { filesToDocked, mergeDocked } from '../services/fileTree'
+import { createDockedFile, filesToDocked, mergeDocked } from '../services/fileTree'
+import type { DroppedItem } from '../services/droppedItems'
 import { zipToDocked } from '../services/zip'
 import { messageFromError } from '../i18n/message'
 import type { MessageDescriptor } from '../i18n/message'
@@ -13,11 +14,20 @@ export function useDock() {
   const zipEpoch = useRef(0)
   const activeZipExtractions = useRef(0)
   const zipAbortControllers = useRef(new Set<AbortController>())
+  // Miroir de `files` : permet de calculer une fusion complète (et la liste des
+  // chemins écrasés) en dehors de l'updater de setFiles, sans effet de bord
+  // pendant le rendu.
+  const filesRef = useRef<DockedFile[]>([])
   const [files, setFiles] = useState<DockedFile[]>([])
   const [overwriteNotice, setOverwriteNotice] = useState<string[] | null>(null)
   const [zipLoading, setZipLoading] = useState(false)
   const [zipError, setZipError] = useState<MessageDescriptor | null>(null)
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false)
+
+  function updateFiles(next: DockedFile[]) {
+    filesRef.current = next
+    setFiles(next)
+  }
 
   useEffect(() => () => {
     zipEpoch.current += 1
@@ -28,15 +38,37 @@ export function useDock() {
   }, [])
 
   function mergeAndNotify(added: DockedFile[]) {
-    setFiles((prev) => {
-      const { files: merged, overwritten } = mergeDocked(prev, added)
-      setOverwriteNotice(overwritten.length > 0 ? overwritten : null)
-      return merged
-    })
+    const { files: merged, overwritten } = mergeDocked(filesRef.current, added)
+    updateFiles(merged)
+    setOverwriteNotice(overwritten.length > 0 ? overwritten : null)
   }
 
   function handleAdd(fileList: FileList) {
     mergeAndNotify(filesToDocked(fileList))
+  }
+
+  /** Ajout de fichiers issus d'un glisser-déposer de dossiers (chemins reconstruits
+   *  par traversée des entrées, webkitRelativePath n'existe pas dans ce cas). */
+  function handleAddDropped(dropped: DroppedItem[]) {
+    const docked: DockedFile[] = []
+    let invalidPath: string | null = null
+    for (const { file, relativePath } of dropped) {
+      try {
+        docked.push(createDockedFile(file, relativePath))
+      } catch (error) {
+        // Pratiquement impossible via une vraie arborescence système, mais on ne
+        // casse jamais l'ajout des autres fichiers pour un chemin invalide isolé.
+        if (!invalidPath && error instanceof Error && 'path' in error) {
+          invalidPath = String((error as { path: unknown }).path)
+        }
+      }
+    }
+    if (docked.length > 0) {
+      mergeAndNotify(docked)
+    }
+    if (invalidPath) {
+      setZipError({ key: 'dock.invalidPath', values: { path: invalidPath } })
+    }
   }
 
   async function handleAddZip(zipFile: File) {
@@ -63,11 +95,11 @@ export function useDock() {
   }
 
   function handleRemove(id: string) {
-    setFiles((prev) => prev.filter((f) => f.id !== id))
+    updateFiles(filesRef.current.filter((f) => f.id !== id))
   }
 
   function handleToggleExclude(id: string) {
-    setFiles((prev) => prev.map((f) => {
+    updateFiles(filesRef.current.map((f) => {
       if (f.id !== id) return f
       // Un fichier au-delà de la limite de l'API GitHub (100 Mo) ne peut pas être
       // ré-inclus : l'upload du blob échouerait quoi qu'il arrive.
@@ -82,7 +114,7 @@ export function useDock() {
   }
 
   function confirmClear() {
-    setFiles([])
+    updateFiles([])
     setOverwriteNotice(null)
     setClearConfirmOpen(false)
   }
@@ -106,7 +138,7 @@ export function useDock() {
     }
     zipAbortControllers.current.clear()
     activeZipExtractions.current = 0
-    setFiles([])
+    updateFiles([])
     setOverwriteNotice(null)
     setZipLoading(false)
     setZipError(null)
@@ -121,6 +153,7 @@ export function useDock() {
     clearConfirmOpen,
     clearConfirmMessage: t('dock.clearConfirm', { count: formatNumber(files.length) }),
     handleAdd,
+    handleAddDropped,
     handleAddZip,
     handleRemove,
     handleToggleExclude,

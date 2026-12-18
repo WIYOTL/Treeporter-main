@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { DockedFile, Destination, ConflictResolution } from '../types'
-import { formatBytes, totalSize, joinTargetPath, resolveRenamedPath, getTransferSplitNotice } from '../services/fileTree'
+import { formatBytes, totalSize, joinTargetPath, resolveSendPaths, getTransferSplitNotice } from '../services/fileTree'
 import type { MessageKey } from '../i18n/messages'
 import { useI18n } from '../i18n/I18nProvider'
 import type { MessageDescriptor } from '../i18n/message'
@@ -41,13 +41,13 @@ export function ScreenPreview({
   const { locale, t, plural, formatMessage } = useI18n()
   const [showExcluded, setShowExcluded] = useState(false)
 
+  // Même résolution que l'envoi (useTransfer) : l'aperçu affiche exactement les
+  // chemins qui partiront vers GitHub, y compris pour des renommages qui doivent
+  // éviter les chemins des autres fichiers de l'envoi.
+  const finalPaths = resolveSendPaths(files, destination.targetPath, conflictChoices, existingPaths)
   const originalPath = (f: DockedFile) => joinTargetPath(destination.targetPath, f.relativePath)
   const isIgnoredByConflict = (f: DockedFile) => conflictChoices.get(f.id) === 'ignore'
-  const finalPath = (f: DockedFile) => {
-    const original = originalPath(f)
-    if (conflictChoices.get(f.id) === 'rename' && existingPaths) return resolveRenamedPath(original, existingPaths)
-    return original
-  }
+  const finalPath = (f: DockedFile) => finalPaths.get(f.id) ?? originalPath(f)
 
   const excluded = files.filter((f) => f.excluded)
   const conflicting = files.filter((f) => !f.excluded && conflictChoices.has(f.id))

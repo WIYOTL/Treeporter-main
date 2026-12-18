@@ -28,7 +28,7 @@ test.describe('Treeporter - Parcours de démonstration', () => {
 
   test('le footer affiche la version', async ({ page }) => {
     await expect(page.locator('.app-footer')).toBeVisible()
-    await expect(page.locator('.app-footer')).toContainText('v2.1.3')
+    await expect(page.locator('.app-footer')).toContainText('v2.1.4')
   })
 
   test('le sélecteur de langue bascule en anglais', async ({ page }) => {
